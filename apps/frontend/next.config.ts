@@ -4,6 +4,9 @@ const backendInternalUrl = (process.env.BACKEND_INTERNAL_URL || "http://127.0.0.
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@menulix/api-client", "@menulix/shared", "@menulix/types"],
+  images: {
+    unoptimized: true,
+  },
   experimental: {
     proxyClientMaxBodySize: "45mb",
   },
