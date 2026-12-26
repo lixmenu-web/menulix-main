@@ -1,0 +1,20 @@
+{
+  "classic": {
+    "welcomeLanguageButton": "shadow-lg hover:shadow-xl plus .welcome-box-glow",
+    "welcomeBoxGlow": "0 0 8px var(--auto-primary-glow), 0 0 16px var(--auto-primary-glow-subtle), 0 0 24px var(--auto-primary-glow-subtle), 0 4px 6px -1px var(--auto-shadow-color)",
+    "welcomeTextLighting": "layered text-shadow and drop-shadow using --auto-primary-glow* and --auto-edge-accent; see globals.css .welcome-text-lighting",
+    "menuHeader": "0 2px 4px -1px var(--auto-shadow-color-light)",
+    "actionButtons": "0 2px 4px -1px var(--auto-shadow-color-light); hover 0 4px 6px -1px",
+    "itemCard": "none",
+    "addButton": "0 0 12px var(--auto-primary-glow-subtle), 0 4px 16px var(--auto-shadow-color), inset 0 1px 0 rgba(255, 255, 255, 0.2)",
+    "quantityBadge": "0 4px 6px -1px var(--auto-shadow-color)",
+    "itemModal": "0 10px 25px -5px var(--auto-shadow-color), 0 4px 6px -2px var(--auto-shadow-color-light)",
+    "scrollToTop": "0 4px 10px var(--auto-shadow-color)",
+    "languageDropdown": "0 10px 25px -5px var(--auto-shadow-color), 0 4px 6px -2px var(--auto-shadow-color-light)",
+    "addConfirmationPopup": "0 20px 50px -12px var(--auto-shadow-color), 0 8px 16px -4px var(--auto-shadow-color-light)"
+  },
+  "luxuryEditorial": {
+    "imageModalCloseTextShadow": "0 0 8px rgba(0, 0, 0, 0.65)",
+    "otherSurfaces": "No box-shadow tokens are declared in luxury-editorial.css."
+  }
+}

@@ -1,0 +1,226 @@
+import { unstable_cache } from 'next/cache'
+import { prisma } from '@/lib/prisma'
+import {
+  type MenuItem,
+  type MenuPageInitialData,
+  type MenuSection,
+  type MenuUiSettings,
+  groupItemsByCategory,
+  pickDefaultCategory,
+  pickDefaultSection,
+} from '@/lib/menu-types'
+import { mapPublicMenuItem, PUBLIC_MENU_ITEM_SELECT } from '@/lib/menu-public-item'
+import { parseMenuTemplateId, type MenuTemplateId } from '@/lib/menu-template'
+
+const DEFAULT_UI_SETTINGS: MenuUiSettings = {
+  sectionTitleSize: 22,
+  categoryTitleSize: 16,
+  itemNameSize: 14,
+  itemDescriptionSize: 14,
+  itemPriceSize: 16,
+  headerLogoSize: 32,
+  bottomNavSectionSize: 13,
+  bottomNavCategorySize: 13,
+  currency: 'IQD',
+}
+
+async function fetchUiSettings(restaurantId: string): Promise<MenuUiSettings> {
+  try {
+    const settings = await prisma.uiSettings.findUnique({
+      where: { restaurantId },
+    })
+
+    if (!settings) {
+      return DEFAULT_UI_SETTINGS
+    }
+
+    const currency =
+      (settings as { currency?: string }).currency === 'USD' ? 'USD' : 'IQD'
+
+    return {
+      sectionTitleSize: settings.sectionTitleSize ?? 22,
+      categoryTitleSize: settings.categoryTitleSize ?? 16,
+      itemNameSize: settings.itemNameSize ?? 14,
+      itemDescriptionSize: settings.itemDescriptionSize ?? 14,
+      itemPriceSize: settings.itemPriceSize ?? 16,
+      headerLogoSize: settings.headerLogoSize ?? 32,
+      bottomNavSectionSize: (settings as { bottomNavSectionSize?: number }).bottomNavSectionSize ?? 13,
+      bottomNavCategorySize: (settings as { bottomNavCategorySize?: number }).bottomNavCategorySize ?? 13,
+      currency,
+    }
+  } catch {
+    return DEFAULT_UI_SETTINGS
+  }
+}
+
+async function fetchMenuStructure(restaurantId: string): Promise<{
+  sections: MenuSection[]
+  uiSettings: MenuUiSettings
+}> {
+  const [sectionsWithCategories, uiSettings] = await Promise.all([
+    prisma.section.findMany({
+      where: {
+        restaurantId,
+        isActive: true,
+      },
+      select: {
+        id: true,
+        nameKu: true,
+        nameEn: true,
+        nameAr: true,
+        sortOrder: true,
+        isActive: true,
+        categories: {
+          where: { isActive: true },
+          select: {
+            id: true,
+            nameKu: true,
+            nameEn: true,
+            nameAr: true,
+            sortOrder: true,
+            isActive: true,
+            imageR2Url: true,
+            imageMediaId: true,
+          },
+          orderBy: { sortOrder: 'asc' },
+        },
+      },
+      orderBy: { sortOrder: 'asc' },
+    }),
+    fetchUiSettings(restaurantId),
+  ])
+
+  const sections: MenuSection[] = sectionsWithCategories.map((section) => ({
+    ...section,
+    categories: section.categories.map((category) => ({
+      ...category,
+      items: [],
+    })),
+  }))
+
+  return { sections, uiSettings }
+}
+
+async function fetchActiveMenuItems(restaurantId: string): Promise<MenuItem[]> {
+  const items = await prisma.item.findMany({
+    where: {
+      restaurantId,
+      isActive: true,
+      category: {
+        isActive: true,
+        restaurantId,
+        section: {
+          isActive: true,
+          restaurantId,
+        },
+      },
+    },
+    select: PUBLIC_MENU_ITEM_SELECT,
+    orderBy: { sortOrder: 'asc' },
+  })
+
+  return items.map(mapPublicMenuItem)
+}
+
+async function fetchPlatformFooterLogo(): Promise<string | null> {
+  const settings = await prisma.platformSettings.findUnique({
+    where: { id: 'platform-1' },
+    select: { footerLogoR2Url: true },
+  })
+  return settings?.footerLogoR2Url ?? null
+}
+
+/**
+ * Everything the menu page needs except the theme, which is served from the slug-scoped theme
+ * cache that the surrounding layout already populates.
+ *
+ * The payload carries all three languages, so it is deliberately language-independent — the
+ * client picks the right field at render time. Keep it that way: caching below assumes it.
+ */
+export type MenuPageData = Omit<MenuPageInitialData, 'theme'> & {
+  menuTemplateId: MenuTemplateId
+  welcomeTextEn: string | null
+}
+
+async function loadMenuPageData(slug: string): Promise<MenuPageData | null> {
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { slug },
+    select: {
+      id: true,
+      nameKu: true,
+      nameEn: true,
+      nameAr: true,
+      logoR2Url: true,
+      logoMediaId: true,
+      serviceChargePercent: true,
+      menuTemplateId: true,
+      welcomeTextEn: true,
+    },
+  })
+
+  if (!restaurant) {
+    return null
+  }
+
+  const [{ sections, uiSettings }, footerLogoUrl] = await Promise.all([
+    fetchMenuStructure(restaurant.id),
+    fetchPlatformFooterLogo(),
+  ])
+
+  const defaultSection = pickDefaultSection(sections)
+  const defaultCategory = pickDefaultCategory(defaultSection)
+
+  // This restaurant menu is small, so every active section's items travel with the
+  // first page. Food still renders immediately, and Drinks/Shisha switches stay instant.
+  const initialAllItems = await fetchActiveMenuItems(restaurant.id)
+  const initialCategoryItems = groupItemsByCategory(initialAllItems)
+  const initialLoadedSectionIds = sections.map((section) => section.id)
+
+  return {
+    restaurant: {
+      id: restaurant.id,
+      nameKu: restaurant.nameKu,
+      nameEn: restaurant.nameEn,
+      nameAr: restaurant.nameAr,
+      logoR2Url: restaurant.logoR2Url,
+      logoMediaId: restaurant.logoMediaId,
+      serviceChargePercent: restaurant.serviceChargePercent ?? 0,
+    },
+    sections,
+    uiSettings,
+    footerLogoUrl,
+    initialSectionId: defaultSection?.id ?? null,
+    initialCategoryId: defaultCategory?.id ?? null,
+    initialCategoryItems,
+    initialAllItems,
+    initialLoadedSectionIds,
+    menuTemplateId: parseMenuTemplateId(restaurant.menuTemplateId),
+    welcomeTextEn: restaurant.welcomeTextEn,
+  }
+}
+
+export async function getMenuPageData(slug: string): Promise<MenuPageData | null> {
+  const getCachedMenuPage = unstable_cache(
+    () => loadMenuPageData(slug),
+    [`menu-page-v4-${slug}`],
+    {
+      tags: [
+        'menu',
+        'menu-bootstrap',
+        'menu-items',
+        'theme',
+        'platform-settings',
+        `restaurant-slug-${slug}`,
+      ],
+      revalidate: 30,
+    }
+  )
+
+  const cached = await getCachedMenuPage()
+  if (cached) {
+    return cached
+  }
+
+  // Never trust a cached miss — re-query live DB before returning 404.
+  return loadMenuPageData(slug)
+}

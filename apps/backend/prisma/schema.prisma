@@ -1,0 +1,329 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Restaurant {
+  id                       String   @id @default(cuid())
+  slug                     String   @unique
+  nameKu                   String
+  nameEn                   String
+  nameAr                   String
+  logoMediaId              String?
+  footerLogoMediaId        String?
+  welcomeBackgroundMediaId String?
+  logoR2Key                String?
+  logoR2Url                String?
+  footerLogoR2Key          String?
+  footerLogoR2Url          String?
+  welcomeBgR2Key           String?
+  welcomeBgR2Url           String?
+  welcomeBgMimeType        String?
+  welcomeOverlayColor      String   @default("#000000")
+  welcomeOverlayOpacity    Float    @default(0.5)
+  welcomeTextEn            String?
+  googleMapsUrl            String?
+  phoneNumber              String?
+  instagramUrl             String?
+  snapchatUrl              String?
+  tiktokUrl                String?
+  serviceChargePercent     Float?   @default(0) @map("service_charge_percent")
+  menuTemplateId           String   @default("classic")
+  brandColors              Json?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  categories           Category[]
+  feedback             Feedback[]
+  items                Item[]
+  advancedOptionGroups AdvancedOptionGroup[]
+  advancedOptions      AdvancedOption[]
+  itemLevels           ItemLevel[]
+  media                Media[]
+  restaurantAdmins     RestaurantAdmin[]
+  sections             Section[]
+  theme                Theme?
+  uiSettings           UiSettings?
+  adminUsers           AdminUser[]
+  pageViews            PageView[]
+
+  logo              Media? @relation("RestaurantLogo", fields: [logoMediaId], references: [id], onDelete: SetNull)
+  footerLogo        Media? @relation("RestaurantFooterLogo", fields: [footerLogoMediaId], references: [id], onDelete: SetNull)
+  welcomeBackground Media? @relation("RestaurantWelcomeBackground", fields: [welcomeBackgroundMediaId], references: [id], onDelete: SetNull)
+}
+
+model PageView {
+  id           String     @id @default(cuid())
+  restaurantId String
+  page         String
+  day          DateTime   @db.Date
+  count        Int        @default(0)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, page, day])
+  @@index([restaurantId, day])
+}
+
+model Section {
+  id           String     @id @default(cuid())
+  restaurantId String
+  nameKu       String
+  nameEn       String
+  nameAr       String
+  nameArManual Boolean    @default(true)
+  sortOrder    Int        @default(0)
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  categories   Category[]
+
+  @@index([restaurantId])
+  @@index([restaurantId, isActive])
+}
+
+model Category {
+  id           String     @id @default(cuid())
+  sectionId    String
+  restaurantId String
+  nameKu       String
+  nameEn       String
+  nameAr       String
+  nameArManual Boolean    @default(true)
+  imageMediaId String?
+  imageR2Key   String?
+  imageR2Url   String?
+  sortOrder    Int        @default(0)
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  section      Section    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  items        Item[]
+  image        Media?     @relation("CategoryImage", fields: [imageMediaId], references: [id], onDelete: SetNull)
+
+  @@index([restaurantId])
+  @@index([sectionId])
+  @@index([sectionId, isActive])
+}
+
+model Item {
+  id                  String                @id @default(cuid())
+  categoryId          String
+  restaurantId        String
+  nameKu              String
+  nameEn              String
+  nameAr              String
+  descriptionKu       String?
+  descriptionEn       String?
+  descriptionAr       String?
+  nameArManual        Boolean               @default(true)
+  descriptionArManual Boolean               @default(true)
+  price               Float
+  imageMediaId        String?
+  imageR2Key          String?
+  imageR2Url          String?
+  sortOrder           Int                   @default(0)
+  isActive            Boolean               @default(true)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  category            Category              @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  restaurant          Restaurant            @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  image               Media?                @relation("ItemImage", fields: [imageMediaId], references: [id], onDelete: SetNull)
+  advancedOptionGroups AdvancedOptionGroup[]
+  itemLevels          ItemLevel[]
+
+  @@index([categoryId])
+  @@index([restaurantId])
+}
+
+model AdvancedOptionGroup {
+  id            String           @id @default(cuid())
+  itemId        String
+  restaurantId  String
+  nameKu        String
+  nameEn        String
+  nameAr        String
+  selectionMode String           @default("single")
+  sortOrder     Int              @default(0)
+  isActive      Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  item          Item             @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  restaurant    Restaurant       @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  options       AdvancedOption[]
+
+  @@index([itemId])
+  @@index([restaurantId])
+  @@index([itemId, isActive, sortOrder])
+}
+
+model AdvancedOption {
+  id              String              @id @default(cuid())
+  groupId         String
+  restaurantId    String
+  nameKu          String
+  nameEn          String
+  nameAr          String
+  priceAdjustment Float?
+  sortOrder       Int                 @default(0)
+  isActive        Boolean             @default(true)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  group           AdvancedOptionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  restaurant      Restaurant          @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+  @@index([restaurantId])
+  @@index([groupId, isActive, sortOrder])
+}
+
+model ItemLevel {
+  id           String     @id @default(cuid())
+  itemId       String
+  restaurantId String
+  nameKu       String
+  nameEn       String
+  nameAr       String
+  value        Int
+  sortOrder    Int        @default(0)
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  item         Item       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+  @@index([restaurantId])
+  @@index([itemId, isActive, sortOrder])
+}
+
+model Feedback {
+  id                String     @id @default(cuid())
+  restaurantId      String
+  staffRating       Int
+  serviceRating     Int
+  hygieneRating     Int
+  satisfactionEmoji String?
+  phoneNumber       String?
+  tableNumber       String?
+  comment           String?
+  createdAt         DateTime   @default(now())
+  restaurant        Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId])
+}
+
+model Media {
+  id           String      @id @default(cuid())
+  mimeType     String
+  bytes        Bytes
+  size         Int
+  createdAt    DateTime    @default(now())
+  restaurantId String?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  restaurantLogos              Restaurant[] @relation("RestaurantLogo")
+  restaurantFooterLogos        Restaurant[] @relation("RestaurantFooterLogo")
+  restaurantWelcomeBackgrounds Restaurant[] @relation("RestaurantWelcomeBackground")
+  categoryImages               Category[]   @relation("CategoryImage")
+  itemImages                   Item[]       @relation("ItemImage")
+}
+
+model UiSettings {
+  id                    String     @id @default(cuid())
+  restaurantId          String     @unique
+  sectionTitleSize      Int        @default(22)
+  categoryTitleSize     Int        @default(16)
+  itemNameSize          Int        @default(14)
+  itemDescriptionSize   Int        @default(14)
+  itemPriceSize         Int        @default(16)
+  headerLogoSize        Int        @default(32)
+  bottomNavSectionSize  Int        @default(13)
+  bottomNavCategorySize Int        @default(13)
+  currency              String     @default("IQD")
+  restaurant            Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+model Theme {
+  id                        String     @id @default(cuid())
+  restaurantId              String     @unique
+  appBg                     String     @default("#400810")
+  menuBackgroundR2Key       String?    @map("menu_background_r2_key")
+  menuBackgroundR2Url       String?    @map("menu_background_r2_url")
+  itemNameTextColor         String?    @map("item_name_text_color")
+  itemPriceTextColor        String?    @map("item_price_text_color")
+  itemDescriptionTextColor  String?    @map("item_description_text_color")
+  bottomNavSectionNameColor String?    @map("bottom_nav_section_name_color")
+  categoryNameColor         String?    @map("category_name_color")
+  headerFooterBgColor       String?    @map("header_footer_bg_color")
+  glassTintColor            String?    @map("glass_tint_color")
+  restaurant                Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+model FallbackSettings {
+  id                    String  @id @default("fallback-1")
+  nameKu                String  @default("")
+  nameEn                String  @default("Restaurant")
+  nameAr                String  @default("")
+  logoR2Url             String?
+  welcomeBgR2Url        String?
+  welcomeOverlayColor   String  @default("#000000")
+  welcomeOverlayOpacity Float   @default(0.5)
+  welcomeTextEn         String?
+  menuTemplateId        String  @default("classic")
+  appBg                 String  @default("#400810")
+  sectionTitleSize      Int     @default(22)
+  categoryTitleSize     Int     @default(16)
+  itemNameSize          Int     @default(14)
+  itemDescriptionSize   Int     @default(14)
+  itemPriceSize         Int     @default(16)
+  headerLogoSize        Int     @default(32)
+  bottomNavSectionSize  Int     @default(13)
+  bottomNavCategorySize Int     @default(13)
+  currency              String  @default("IQD")
+}
+
+model AdminUser {
+  id           String     @id @default(cuid())
+  pinHash      String     @map("pin_hash")
+  lastLoginAt  DateTime?  @map("last_login_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  restaurantId String     @map("restaurant_id")
+  displayName  String     @map("display_name")
+  isActive     Boolean    @default(true) @map("is_active")
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId])
+  @@map("admin_users")
+}
+
+model RestaurantAdmin {
+  id           String     @id @default(cuid())
+  restaurantId String
+  pinHash      String
+  name         String?
+  isActive     Boolean    @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId])
+}
+
+model PlatformSettings {
+  id              String   @id @default("platform-1")
+  footerLogoR2Key String?  @map("footer_logo_r2_key")
+  footerLogoR2Url String?  @map("footer_logo_r2_url")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}
