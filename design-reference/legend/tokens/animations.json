@@ -1,0 +1,28 @@
+{
+  "classic": {
+    "interactiveElements": "transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+    "welcomeIntroIn": { "duration": "200ms", "easing": "ease-out", "from": "opacity 0; translateY(6px)" },
+    "welcomeFadeIn": { "duration": "250ms", "easing": "ease-out" },
+    "backgroundFadeIn": { "duration": "300ms", "easing": "ease-out" },
+    "welcomePageOpacity": { "duration": "300ms", "easing": "ease" },
+    "logoTransitionVisible": { "duration": "200ms", "easing": "ease" },
+    "logoTransitionExit": { "duration": "450ms", "easing": "ease" },
+    "logoFill": { "FILL_MS": 1500, "FAST_FILL_MS": 700, "HOLD_MS": 150, "OVERLAY_FADE_MS": 450, "MAX_WAIT_MS": 15000, "FILL_CAP_WHILE_LOADING": 0.92 },
+    "languageDropdownFade": { "duration": "0.2s", "easing": "ease-out" },
+    "basketRise": { "duration": "0.8s", "easing": "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+    "popupFade": { "duration": "2s", "easing": "ease-out" },
+    "languageButtonHoverScale": { "duration": "300ms" },
+    "reducedMotion": "welcome and logo-fill animations/transitions disabled; fill clip-path becomes fully revealed"
+  },
+  "luxuryEditorial": {
+    "bottomNavIndicator": { "duration": "220ms", "easing": "ease", "properties": ["transform", "width", "inset-inline-start"] },
+    "imageModalOpen": { "duration": "280ms", "easing": "ease", "imageFrom": "scale(0.96) opacity 0" },
+    "imageModalClose": { "duration": "220ms" },
+    "reducedMotion": "modal and indicator transitions none; logo fill clip-path none"
+  },
+  "sharedMedia": {
+    "welcomeVideo": "muted, playsInline, autoPlay, loop; paused when prefers-reduced-motion",
+    "classicVideoFallback": "If reduced motion, classic welcome shows an img using the same background URL.",
+    "luxuryVideoFallback": "If reduced motion and background is video, luxury welcome shows an img using the same URL."
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "notes": "Extracted from Legend source. Configurable sizes come from UiSettings.",
+  "classic": {
+    "body": "Inter via next/font/google, subsets latin",
+    "welcomeText": {
+      "family": "var(--font-bebas), 'Bebas Neue', 'Oswald', 'Impact', sans-serif",
+      "weight": "normal / font-semibold class present on the paragraph",
+      "letterSpacing": "0.08em",
+      "textTransform": "uppercase",
+      "sizes": "text-lg sm:text-xl md:text-2xl",
+      "lineHeight": "leading-relaxed"
+    },
+    "welcomeLanguageButton": { "size": "text-base", "weight": "font-semibold" },
+    "welcomeContactLabel": { "size": "text-xs", "weight": "font-medium" },
+    "kurdishMenu": {
+      "family": "var(--font-kurdish-menu), Tahoma, 'Segoe UI', sans-serif",
+      "files": ["rudawregular2.woff2 weight 400", "rudawbold.woff2 weight 700"],
+      "itemNameWeight": 400,
+      "otherKurdishSemiboldBold": 700
+    },
+    "configurableSizesPx": {
+      "sectionTitleSize": 22,
+      "categoryTitleSize": 16,
+      "itemNameSize": 14,
+      "itemDescriptionSize": 14,
+      "itemPriceSize": 16,
+      "headerLogoSize": 32,
+      "bottomNavSectionSize": 13,
+      "bottomNavCategorySize": 13
+    },
+    "globalsCssFallbackSizes": {
+      "--menu-section-size": "22px",
+      "--menu-category-size": "18px",
+      "--menu-item-name-size": "16px",
+      "--menu-item-desc-size": "14px",
+      "--menu-item-price-size": "16px",
+      "--header-logo-size": "32px",
+      "--bottom-nav-section-size": "13px",
+      "--bottom-nav-category-size": "13px"
+    }
+  },
+  "luxuryEditorial": {
+    "display": "var(--font-cinzel), 'Times New Roman', serif",
+    "heading": "var(--font-cormorant), 'Times New Roman', serif",
+    "body": "var(--font-lora), 'Times New Roman', serif",
+    "nav": "var(--font-jost), 'Segoe UI', sans-serif",
+    "arabicAndKurdish": "var(--font-naskh), 'Noto Naskh Arabic', serif",
+    "welcomeName": {
+      "fontSize": "clamp(26px, 6vw, 32px)",
+      "fontWeight": 500,
+      "letterSpacing": "0.16em",
+      "lineHeight": 1.25,
+      "textTransform": "uppercase"
+    },
+    "welcomeTagline": { "fontSize": "15px", "fontStyle": "italic", "lineHeight": 1.5, "letterSpacing": "0.02em on menu tagline" },
+    "welcomeLanguageHeading": { "fontSize": "12px", "letterSpacing": "0.22em", "textTransform": "uppercase" },
+    "welcomeLanguageButton": { "fontSize": "18px" },
+    "menuRestaurantName": {
+      "fontSize": "clamp(26px, 6vw, 32px)",
+      "fontWeight": 500,
+      "letterSpacing": "0.16em",
+      "lineHeight": 1.25,
+      "textTransform": "uppercase"
+    },
+    "menuTagline": { "fontSize": "14px", "fontStyle": "italic" },
+    "upperNav": { "fontSize": "12px", "fontWeight": 500, "letterSpacing": "0.22em", "arabicSize": "14px" },
+    "search": { "fontSize": "16px" },
+    "categoryName": { "fontSize": "clamp(16px, var(--le-category-size), 20px)", "fontWeight": 500, "letterSpacing": "0.28em", "textTransform": "uppercase" },
+    "itemName": { "fontSize": "var(--le-item-name-size)", "fontWeight": 500, "lineHeight": 1.35, "arabicWeight": 400 },
+    "itemPrice": { "fontSize": "var(--le-item-price-size)", "fontWeight": 500 },
+    "itemDescription": { "fontSize": "var(--le-item-desc-size)", "fontStyle": "italic", "lineHeight": 1.55 },
+    "bottomNav": { "fontSize": "var(--le-bottom-nav-section-size)", "fontWeight": 500, "letterSpacing": "0.18em", "textTransform": "uppercase", "lineHeight": 1.2 },
+    "sheetTitle": { "fontSize": "18px", "letterSpacing": "0.16em" },
+    "sheetItem": { "fontSize": "18px" },
+    "languageOption": { "fontSize": "18px" },
+    "templateDefaultUiSettings": {
+      "sectionTitleSize": 22,
+      "categoryTitleSize": 16,
+      "itemNameSize": 18,
+      "itemDescriptionSize": 14,
+      "itemPriceSize": 16,
+      "headerLogoSize": 48,
+      "bottomNavSectionSize": 12,
+      "bottomNavCategorySize": 13,
+      "currency": "IQD"
+    }
+  }
+}

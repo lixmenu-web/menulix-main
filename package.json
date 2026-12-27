@@ -1,0 +1,27 @@
+{
+  "name": "menulix",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n backend,frontend -c blue,green \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:frontend": "npm run dev -w @menulix/frontend",
+    "dev:backend": "npm run dev -w @menulix/backend",
+    "build": "npm run build:backend && npm run build:frontend",
+    "build:frontend": "npm run build -w @menulix/frontend",
+    "build:backend": "npm run build -w @menulix/backend",
+    "start:frontend": "npm run start -w @menulix/frontend",
+    "start:backend": "npm run start -w @menulix/backend",
+    "test": "npm run test -w @menulix/backend && npm run test -w @menulix/api-client",
+    "typecheck": "npm run typecheck -w @menulix/shared && npm run typecheck -w @menulix/types && npm run typecheck -w @menulix/api-client && npm run typecheck -w @menulix/backend && npm run typecheck -w @menulix/frontend",
+    "db:generate": "npm run db:generate -w @menulix/backend",
+    "db:migrate:status": "npm run db:migrate:status -w @menulix/backend",
+    "lint": "npm run lint -w @menulix/backend && npm run lint -w @menulix/frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

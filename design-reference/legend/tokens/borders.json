@@ -1,0 +1,36 @@
+{
+  "classic": {
+    "welcomeLanguageButton": { "radius": "rounded-xl", "width": "border border-white/20" },
+    "welcomeContactButton": { "radius": "rounded-lg", "width": "border border-white/20" },
+    "welcomeSocialButton": { "radius": "rounded-lg", "width": "border border-white/20" },
+    "menuHeader": { "bottomBorder": "border-b" },
+    "actionButtons": { "radius": "rounded-lg", "width": "border" },
+    "categoryHeader": { "radius": "rounded-xl", "width": "border" },
+    "bottomNavShell": { "radius": "rounded-xl", "width": "border" },
+    "bottomNavButtons": { "radius": "rounded-lg", "width": "border" },
+    "itemCard": { "radius": "rounded-2xl", "width": "border" },
+    "addButton": { "radius": "rounded-xl" },
+    "quantityBadge": { "radius": "rounded-full", "size": "w-8 h-8", "border": "border-2" },
+    "itemModal": { "radius": "rounded-3xl", "width": "border" },
+    "itemModalClose": { "radius": "rounded-full", "width": "border" },
+    "scrollToTop": { "radius": "rounded-full", "size": "h-8 w-8", "width": "border" },
+    "languageDropdown": { "radius": "rounded-xl", "width": "border" },
+    "advancedOptionRow": { "radius": "rounded-xl", "width": "border" },
+    "levelDot": { "size": "h-3 w-3", "border": "1.5px solid" }
+  },
+  "luxuryEditorial": {
+    "search": { "radius": "4px", "width": "1px solid var(--le-divider)" },
+    "welcomeLanguageButton": { "radius": "5px", "width": "1px solid var(--le-accent)" },
+    "itemRow": { "bottom": "1px solid var(--le-divider)" },
+    "bottomNav": { "top": "1px solid var(--le-divider)" },
+    "bottomNavIndicator": { "height": "2px" },
+    "ornamentLine": { "height": "1px" },
+    "ornamentDiamond": { "size": "8px", "border": "1px solid var(--le-accent)" },
+    "languageDialog": { "border": "1px solid var(--le-divider)" },
+    "languageOption": { "bottom": "1px solid var(--le-divider)" },
+    "sheet": { "top": "1px solid var(--le-divider)" },
+    "sheetItem": { "bottom": "1px solid var(--le-divider)" },
+    "imageModal": { "radius": "10px" },
+    "focusVisible": "outline: 2px solid var(--le-focus); outline-offset: 2px"
+  }
+}
