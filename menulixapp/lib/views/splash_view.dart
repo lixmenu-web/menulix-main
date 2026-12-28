@@ -23,7 +23,7 @@ class SplashView extends GetView<SplashViewModel> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: AppColors.splashBackground,
+        backgroundColor: Colors.deepPurple,
         body: SafeArea(
           child: Center(
             child: Column(
@@ -55,7 +55,7 @@ class SplashView extends GetView<SplashViewModel> {
                         child: Container(
                           width: logoSize,
                           height: logoSize,
-                          color: AppColors.splashBackground,
+                          color: Colors.deepPurpleAccent,
                           padding: const EdgeInsets.all(14),
                           child: Image.asset(
                             AppAssets.logo,

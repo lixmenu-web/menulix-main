@@ -9,7 +9,7 @@ import 'session_viewmodel.dart';
 /// ViewModel for the Splash screen.
 ///
 /// Owns the 5-second navigation timer and smooth progress state while
-/// checking whether a valid persisted session already exists.
+/// restoring Firebase auth state and checking backend authorization.
 class SplashViewModel extends GetxController {
   final RxDouble progress = 0.0.obs;
 

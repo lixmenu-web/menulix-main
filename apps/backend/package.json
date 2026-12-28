@@ -12,7 +12,8 @@
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate:status": "prisma migrate status",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:seed:test": "tsx prisma/seed-test-restaurant.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

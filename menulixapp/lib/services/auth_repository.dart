@@ -1,78 +1,131 @@
-import '../localizations/app_strings.dart';
 import '../models/admin_session_model.dart';
-import '../models/login_request_model.dart';
-import '../models/login_response_model.dart';
+import '../models/auth_user_model.dart';
 import '../models/restaurant_model.dart';
 import '../theme/app_constants.dart';
 import 'api_service.dart';
+import 'firebase_auth_client.dart';
 
-/// Contract for restaurant admin authentication and session operations.
+/// Contract for Firebase authentication and backend restaurant authorization.
 abstract class AuthRepository {
-  Future<LoginResponseModel> login(LoginRequestModel request);
-  Future<AdminSessionModel?> checkSession();
+  AuthUserModel? get currentUser;
+  Stream<AuthUserModel?> get authStateChanges;
+
+  Future<AuthUserModel> registerWithEmail({
+    required String fullName,
+    required String email,
+    required String password,
+  });
+
+  Future<AuthUserModel> signInWithEmail({
+    required String email,
+    required String password,
+  });
+
+  Future<AuthUserModel> signInWithGoogle();
+
+  Future<void> sendEmailVerification();
+
+  Future<void> sendPasswordResetEmail(String email);
+
+  Future<AuthUserModel?> reloadCurrentUser();
+
+  Future<String?> getIdToken({bool forceRefresh = false});
+
+  Future<AdminSessionModel> verifyBackendAuthorization({
+    bool forceRefreshToken = false,
+  });
+
   Future<RestaurantModel?> fetchBootstrapRestaurant(String slug);
-  Future<void> logout();
-  Future<void> clearLocalSession();
-  Future<bool> hasStoredSessionCookie();
+
+  Future<void> signOut();
 }
 
-/// Production implementation backed by the deployed Next.js APIs.
+/// Production implementation combining Firebase Auth and Menulix REST APIs.
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._apiService);
+  AuthRepositoryImpl({
+    required FirebaseAuthClient firebaseAuthClient,
+    required ApiService apiService,
+  })  : _firebaseAuthClient = firebaseAuthClient,
+        _apiService = apiService;
 
+  final FirebaseAuthClient _firebaseAuthClient;
   final ApiService _apiService;
 
   @override
-  Future<LoginResponseModel> login(LoginRequestModel request) async {
-    final json = await _apiService.postJson(
-      AppConstants.apiAdminLogin,
-      body: request.toJson(),
-      notifyUnauthorized: false,
+  AuthUserModel? get currentUser => _firebaseAuthClient.currentUser;
+
+  @override
+  Stream<AuthUserModel?> get authStateChanges =>
+      _firebaseAuthClient.authStateChanges;
+
+  @override
+  Future<AuthUserModel> registerWithEmail({
+    required String fullName,
+    required String email,
+    required String password,
+  }) {
+    return _firebaseAuthClient.registerWithEmail(
+      fullName: fullName,
+      email: email,
+      password: password,
     );
-
-    final LoginResponseModel parsed;
-    try {
-      parsed = LoginResponseModel.fromJson(json);
-    } on FormatException {
-      throw const ApiException(
-        message: AppStrings.invalidResponseError,
-        statusCode: 200,
-      );
-    }
-
-    // Do not treat the JSON response alone as proof of authentication.
-    final hasCookie = await _apiService.hasSessionCookie();
-    if (!hasCookie) {
-      throw const ApiException(
-        message: AppStrings.missingSessionCookieError,
-        statusCode: 401,
-      );
-    }
-
-    return parsed;
   }
 
   @override
-  Future<AdminSessionModel?> checkSession() async {
-    final hasCookie = await _apiService.hasSessionCookie();
-    if (!hasCookie) return null;
+  Future<AuthUserModel> signInWithEmail({
+    required String email,
+    required String password,
+  }) {
+    return _firebaseAuthClient.signInWithEmail(
+      email: email,
+      password: password,
+    );
+  }
 
-    try {
-      final json = await _apiService.getJson(
-        AppConstants.apiAdminCheckSession,
-        notifyUnauthorized: false,
+  @override
+  Future<AuthUserModel> signInWithGoogle() {
+    return _firebaseAuthClient.signInWithGoogle();
+  }
+
+  @override
+  Future<void> sendEmailVerification() {
+    return _firebaseAuthClient.sendEmailVerification();
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) {
+    return _firebaseAuthClient.sendPasswordResetEmail(email);
+  }
+
+  @override
+  Future<AuthUserModel?> reloadCurrentUser() {
+    return _firebaseAuthClient.reloadCurrentUser();
+  }
+
+  @override
+  Future<String?> getIdToken({bool forceRefresh = false}) {
+    return _firebaseAuthClient.getIdToken(forceRefresh: forceRefresh);
+  }
+
+  @override
+  Future<AdminSessionModel> verifyBackendAuthorization({
+    bool forceRefreshToken = false,
+  }) async {
+    final token = await getIdToken(forceRefresh: forceRefreshToken);
+    if (token == null || token.isEmpty) {
+      throw const ApiException(
+        message: 'Not signed in.',
+        statusCode: 401,
+        errorCode: 'UNAUTHORIZED',
       );
-      return AdminSessionModel.fromJson(json);
-    } on ApiException catch (e) {
-      if (e.isUnauthorized) {
-        await _apiService.clearSessionCookies();
-        return null;
-      }
-      rethrow;
-    } on FormatException {
-      await _apiService.clearSessionCookies();
-      return null;
     }
+
+    final json = await _apiService.getJson(
+      AppConstants.apiAdminCheckSession,
+      bearerToken: token,
+      notifyUnauthorized: false,
+    );
+    return AdminSessionModel.fromJson(json);
   }
 
   @override
@@ -81,7 +134,6 @@ class AuthRepositoryImpl implements AuthRepository {
       AppConstants.apiAdminBootstrap(slug),
       notifyUnauthorized: true,
     );
-
     final restaurantJson = json['restaurant'];
     if (restaurantJson is! Map<String, dynamic>) {
       return null;
@@ -90,21 +142,7 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<void> logout() async {
-    try {
-      await _apiService.postJson(
-        AppConstants.apiAdminLogout,
-        notifyUnauthorized: false,
-      );
-    } finally {
-      // Always clear local session cookies even if the network request fails.
-      await _apiService.clearSessionCookies();
-    }
+  Future<void> signOut() {
+    return _firebaseAuthClient.signOut();
   }
-
-  @override
-  Future<void> clearLocalSession() => _apiService.clearSessionCookies();
-
-  @override
-  Future<bool> hasStoredSessionCookie() => _apiService.hasSessionCookie();
 }

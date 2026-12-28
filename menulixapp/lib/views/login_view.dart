@@ -5,16 +5,15 @@ import 'package:get/get.dart';
 import '../localizations/app_strings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_constants.dart';
-import '../view_models/login_viewmodel.dart';
+import '../view_models/auth_viewmodel.dart';
+import '../view_models/session_viewmodel.dart';
 import '../widgets/brand_header.dart';
-import '../widgets/pin_input_field.dart';
+import '../widgets/google_sign_in_button.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/status_banner.dart';
 
-/// Restaurant Admin Login Screen.
-///
-/// Collects the Restaurant Slug and a 4-digit numeric PIN.
-/// All validation and state logic live inside [LoginViewModel].
-class LoginView extends GetView<LoginViewModel> {
+/// Firebase Email/Password & Google Sign-In screen for Restaurant Admins.
+class LoginView extends GetView<AuthViewModel> {
   const LoginView({super.key});
 
   @override
@@ -50,10 +49,28 @@ class LoginView extends GetView<LoginViewModel> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const BrandHeader(),
+                            const BrandHeader(
+                              title: AppStrings.loginTitle,
+                              subtitle: AppStrings.loginSubtitle,
+                            ),
                             const SizedBox(height: 28),
-                            _buildLoginCard(context),
-                            const SizedBox(height: 20),
+                            _buildCard(context),
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  AppStrings.noAccountPrompt,
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                                TextButton(
+                                  onPressed: controller.goToRegister,
+                                  child:
+                                      const Text(AppStrings.createAccountLink),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
                             Text(
                               AppStrings.sessionHint,
                               style: Theme.of(context).textTheme.bodySmall,
@@ -73,7 +90,12 @@ class LoginView extends GetView<LoginViewModel> {
     );
   }
 
-  Widget _buildLoginCard(BuildContext context) {
+  Widget _buildCard(BuildContext context) {
+    final labelStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: AppColors.heading,
+          fontWeight: FontWeight.w600,
+        );
+
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
@@ -91,176 +113,149 @@ class LoginView extends GetView<LoginViewModel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            AppStrings.restaurantSlugLabel,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.heading,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
+          Text(AppStrings.emailLabel, style: labelStyle),
           const SizedBox(height: 8),
           Obx(
             () => TextField(
-              controller: controller.slugController,
-              focusNode: controller.slugFocusNode,
-              keyboardType: TextInputType.url,
+              controller: controller.loginEmailController,
+              focusNode: controller.loginEmailFocus,
+              keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autocorrect: false,
               enableSuggestions: false,
-              textCapitalization: TextCapitalization.none,
-              onChanged: controller.onSlugChanged,
-              onSubmitted: (_) => controller.pinFocusNode.requestFocus(),
+              onSubmitted: (_) => controller.loginPasswordFocus.requestFocus(),
               decoration: InputDecoration(
-                hintText: AppStrings.restaurantSlugHint,
-                helperText: AppStrings.restaurantSlugHelper,
+                hintText: AppStrings.emailHint,
                 prefixIcon: const Icon(
-                  Icons.storefront_outlined,
+                  Icons.email_outlined,
                   size: 20,
                   color: AppColors.muted,
                 ),
-                errorText: controller.slugError.value,
+                errorText: controller.loginEmailError.value,
               ),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
+          Text(AppStrings.passwordLabel, style: labelStyle),
+          const SizedBox(height: 8),
           Obx(
-            () => PinInputField(
-              controller: controller.pinController,
-              focusNode: controller.pinFocusNode,
-              pinValue: controller.pin.value,
-              obscureText: controller.isPinObscured.value,
-              errorText: controller.pinError.value,
-              onChanged: controller.onPinChanged,
-              onToggleVisibility: controller.togglePinVisibility,
-              onSubmitted: (_) {
-                if (controller.isFormValid) {
-                  controller.submitLogin();
-                }
-              },
+            () => TextField(
+              controller: controller.loginPasswordController,
+              focusNode: controller.loginPasswordFocus,
+              obscureText: controller.isLoginPasswordObscured.value,
+              textInputAction: TextInputAction.done,
+              enableSuggestions: false,
+              autocorrect: false,
+              onSubmitted: (_) => controller.signInWithEmail(),
+              decoration: InputDecoration(
+                hintText: AppStrings.passwordHint,
+                prefixIcon: const Icon(
+                  Icons.lock_outline_rounded,
+                  size: 20,
+                  color: AppColors.muted,
+                ),
+                suffixIcon: IconButton(
+                  onPressed: controller.toggleLoginPasswordVisibility,
+                  tooltip: controller.isLoginPasswordObscured.value
+                      ? AppStrings.showPasswordTooltip
+                      : AppStrings.hidePasswordTooltip,
+                  icon: Icon(
+                    controller.isLoginPasswordObscured.value
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 20,
+                    color: AppColors.body,
+                  ),
+                ),
+                errorText: controller.loginPasswordError.value,
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Obx(
+              () => TextButton(
+                onPressed: controller.isLoading.value
+                    ? null
+                    : controller.sendPasswordReset,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primaryHover,
+                ),
+                child: const Text(AppStrings.forgotPassword),
+              ),
             ),
           ),
           Obx(() {
             final error = controller.errorMessage.value;
-            final message = controller.statusMessage.value;
-            final isAuthed = controller.isAuthenticated.value;
+            final success = controller.successMessage.value;
+            final status = controller.authStatus.value;
 
             if (error != null && error.isNotEmpty) {
               return Padding(
-                padding: const EdgeInsets.only(top: 16, bottom: 16),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.errorSoft,
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.inputRadius),
-                    border: Border.all(
-                      color: AppColors.error.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.error_outline_rounded,
-                        size: 18,
-                        color: AppColors.error,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          error,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.error,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                padding: const EdgeInsets.only(bottom: 16),
+                child: StatusBanner(
+                  message: error,
+                  isError: true,
+                  actionLabel: controller.canResendVerification.value
+                      ? AppStrings.resendVerification
+                      : null,
+                  onAction: controller.canResendVerification.value &&
+                          !controller.isLoading.value
+                      ? controller.resendVerificationEmail
+                      : null,
                 ),
               );
             }
 
-            if (message == null || message.isEmpty) {
-              return const SizedBox(height: 22);
+            if (success != null && success.isNotEmpty) {
+              final slug = controller.authorizedRestaurantSlug;
+              final title = status == AuthStatus.authorized && slug != null
+                  ? '${AppStrings.authenticatedTitle}: $slug'
+                  : controller.successTitle.value;
+              final showLogout = status == AuthStatus.authorized ||
+                  status == AuthStatus.pendingOnboarding;
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: StatusBanner(
+                  title: title,
+                  message: success,
+                  actionLabel: showLogout ? AppStrings.logoutButton : null,
+                  onAction: showLogout && !controller.isLoading.value
+                      ? controller.logout
+                      : null,
+                ),
+              );
             }
 
-            return Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 16),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.infoSoft,
-                  borderRadius: BorderRadius.circular(AppConstants.inputRadius),
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.4),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.check_circle_outline_rounded,
-                      size: 18,
-                      color: AppColors.info,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isAuthed && controller.authenticatedSlug != null
-                                ? '${AppStrings.authenticatedTitle}: ${controller.authenticatedSlug}'
-                                : AppStrings.authenticatedTitle,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.info,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            message,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.body,
-                              height: 1.35,
-                            ),
-                          ),
-                          if (isAuthed) ...[
-                            const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton(
-                                onPressed: controller.isLoading.value
-                                    ? null
-                                    : controller.logout,
-                                style: TextButton.styleFrom(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: const Size(0, 28),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  foregroundColor: AppColors.info,
-                                ),
-                                child: const Text(AppStrings.logoutButton),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
+            return const SizedBox(height: 8);
           }),
           Obx(
             () => PrimaryButton(
               label: AppStrings.loginButton,
               isLoading: controller.isLoading.value,
-              onPressed: controller.isFormValid ? controller.submitLogin : null,
+              onPressed: controller.signInWithEmail,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              const Expanded(child: Divider(color: AppColors.border)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  AppStrings.orDivider,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              const Expanded(child: Divider(color: AppColors.border)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Obx(
+            () => GoogleSignInButton(
+              isLoading: controller.isLoading.value,
+              onPressed: controller.signInWithGoogle,
             ),
           ),
         ],

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "70600583916",
+    "project_id": "menulix-2026",
+    "storage_bucket": "menulix-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:70600583916:android:89db231f6d1974ce8393c9",
+        "android_client_info": {
+          "package_name": "com.example.menulixapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCGa94X9iKEmdQyOBjYedhxNchkkzn8u-A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,26 +8,83 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:menulixapp/localizations/app_strings.dart';
 import 'package:menulixapp/main.dart';
+import 'package:menulixapp/models/auth_user_model.dart';
 import 'package:menulixapp/services/api_config.dart';
 import 'package:menulixapp/services/api_service.dart';
 import 'package:menulixapp/services/auth_repository.dart';
-import 'package:menulixapp/services/cookie_store.dart';
-import 'package:menulixapp/services/validators.dart';
+import 'package:menulixapp/services/firebase_auth_client.dart';
 import 'package:menulixapp/theme/app_constants.dart';
 import 'package:menulixapp/view_models/session_viewmodel.dart';
 import 'package:menulixapp/views/app_routes.dart';
 
-class _TestMemoryStore implements KeyValueStore {
-  final Map<String, String> _data = <String, String>{};
+class _FakeFirebaseClient implements FirebaseAuthClient {
+  AuthUserModel? _user;
+  final _stream = StreamController<AuthUserModel?>.broadcast();
 
   @override
-  Future<void> delete(String key) async => _data.remove(key);
+  AuthUserModel? get currentUser => _user;
 
   @override
-  Future<String?> read(String key) async => _data[key];
+  Stream<AuthUserModel?> get authStateChanges => _stream.stream;
 
   @override
-  Future<void> write(String key, String value) async => _data[key] = value;
+  Future<String?> getIdToken({bool forceRefresh = false}) async => 'tok';
+
+  @override
+  Future<AuthUserModel> registerWithEmail({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {
+    _user = AuthUserModel(
+      uid: 'uid-new',
+      email: email,
+      emailVerified: false,
+      displayName: fullName,
+    );
+    _stream.add(_user);
+    return _user!;
+  }
+
+  @override
+  Future<AuthUserModel?> reloadCurrentUser() async => _user;
+
+  @override
+  Future<void> sendEmailVerification() async {}
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) async {}
+
+  @override
+  Future<AuthUserModel> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    _user = AuthUserModel(
+      uid: 'uid-1',
+      email: email,
+      emailVerified: true,
+    );
+    _stream.add(_user);
+    return _user!;
+  }
+
+  @override
+  Future<AuthUserModel> signInWithGoogle() async {
+    _user = const AuthUserModel(
+      uid: 'uid-google',
+      email: 'g@menulix.app',
+      emailVerified: true,
+    );
+    _stream.add(_user);
+    return _user!;
+  }
+
+  @override
+  Future<void> signOut() async {
+    _user = null;
+    _stream.add(null);
+  }
 }
 
 void main() {
@@ -34,133 +92,81 @@ void main() {
     Get.reset();
   });
 
-  group('Validators', () {
-    test('normalizes and validates restaurant slug', () {
-      expect(Validators.validateSlug(''), AppStrings.slugRequiredError);
-      expect(Validators.validateSlug('admin'), AppStrings.slugReservedError);
-      expect(
-        Validators.validateSlug('super-admin'),
-        AppStrings.slugReservedError,
-      );
-      expect(
-        Validators.validateSlug('invalid slug!'),
-        AppStrings.slugInvalidFormatError,
-      );
-      expect(Validators.validateSlug('  Sample-Bistro '), isNull);
+  void registerMockDependencies() {
+    final fakeAuth = _FakeFirebaseClient();
+    final mockClient = MockClient((request) async {
+      if (request.url.path == '/api/admin/check-session') {
+        return http.Response(
+          jsonEncode({
+            'authenticated': true,
+            'restaurantId': 'rest-1',
+            'restaurantSlug': 'sample-bistro',
+            'adminUserId': 'admin-1',
+            'firebaseUid': 'uid-1',
+            'email': 'admin@menulix.app',
+            'emailVerified': true,
+          }),
+          200,
+        );
+      }
+      return http.Response('{}', 404);
     });
 
-    test('sanitizes and validates 4-digit PIN', () {
-      expect(Validators.sanitizePin('1a2b3c4d5'), '1234');
-      expect(Validators.validatePin(''), AppStrings.pinRequiredError);
-      expect(Validators.validatePin('123'), AppStrings.pinLengthError);
-      expect(Validators.validatePin('1234'), isNull);
-    });
+    final api = ApiService(
+      config: ApiConfig(baseUrl: 'https://menulix.netlify.app'),
+      client: mockClient,
+    );
+    final repo = AuthRepositoryImpl(
+      firebaseAuthClient: fakeAuth,
+      apiService: api,
+    );
+    Get.put<ApiConfig>(api.config, permanent: true);
+    Get.put<FirebaseAuthClient>(fakeAuth, permanent: true);
+    Get.put<ApiService>(api, permanent: true);
+    Get.put<AuthRepository>(repo, permanent: true);
+    Get.put<SessionViewModel>(
+      SessionViewModel(authRepository: repo, apiService: api),
+      permanent: true,
+    );
+  }
+
+  testWidgets('shows splash for 5 seconds then replaces with Firebase login',
+      (tester) async {
+    registerMockDependencies();
+    await tester.pumpWidget(const MenulixApp());
+
+    expect(Get.currentRoute, AppRoutes.splash);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(Get.currentRoute, AppRoutes.splash);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, AppRoutes.login);
+    expect(find.text(AppStrings.loginTitle), findsOneWidget);
+    expect(find.text(AppStrings.continueWithGoogle), findsOneWidget);
+    expect(find.text(AppStrings.forgotPassword), findsOneWidget);
+
+    final canPop = Navigator.of(tester.element(find.text(AppStrings.loginTitle)))
+        .canPop();
+    expect(canPop, isFalse);
   });
 
-  group('Splash -> Login Flow', () {
-    void registerMockBackend() {
-      final mockClient = MockClient((request) async {
-        if (request.url.path == '/api/admin/login') {
-          return http.Response(
-            jsonEncode({
-              'ok': true,
-              'restaurantId': 'rest_1',
-              'restaurantSlug': 'sample-bistro',
-              'adminUserId': 'admin_1',
-            }),
-            200,
-            headers: {
-              'set-cookie':
-                  'admin_session=tok; Path=/; Max-Age=3600; Secure; HttpOnly',
-            },
-          );
-        }
-        if (request.url.path == '/api/admin/check-session') {
-          return http.Response(
-            jsonEncode({
-              'authenticated': true,
-              'restaurantId': 'rest_1',
-              'restaurantSlug': 'sample-bistro',
-              'adminUserId': 'admin_1',
-            }),
-            200,
-          );
-        }
-        return http.Response('{}', 404);
-      });
+  testWidgets('navigates between Login and Register using named routes',
+      (tester) async {
+    registerMockDependencies();
+    await tester.pumpWidget(const MenulixApp());
+    await tester.pump(AppConstants.splashDuration);
+    await tester.pumpAndSettle();
 
-      final api = ApiService(
-        config: ApiConfig(baseUrl: 'https://menulix.netlify.app'),
-        cookieStore: CookieStore(storage: _TestMemoryStore()),
-        client: mockClient,
-      );
-      final repo = AuthRepositoryImpl(api);
-      Get.put<ApiService>(api, permanent: true);
-      Get.put<AuthRepository>(repo, permanent: true);
-      Get.put<SessionViewModel>(
-        SessionViewModel(authRepository: repo, apiService: api),
-        permanent: true,
-      );
-    }
+    await tester.ensureVisible(find.text(AppStrings.createAccountLink));
+    await tester.tap(find.text(AppStrings.createAccountLink));
+    await tester.pumpAndSettle();
 
-    testWidgets('shows splash for 5 seconds then replaces with login',
-        (tester) async {
-      registerMockBackend();
-      await tester.pumpWidget(const MenulixApp());
-
-      expect(Get.currentRoute, AppRoutes.splash);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text(AppStrings.splashLoadingLabel), findsOneWidget);
-
-      await tester.pump(const Duration(seconds: 4));
-      expect(Get.currentRoute, AppRoutes.splash);
-
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpAndSettle();
-
-      expect(Get.currentRoute, AppRoutes.login);
-      expect(find.text(AppStrings.loginTitle), findsOneWidget);
-
-      final canPop = Navigator.of(tester.element(find.text(AppStrings.loginTitle)))
-          .canPop();
-      expect(canPop, isFalse);
-    });
-
-    testWidgets('validates slug and 4-digit PIN and authenticates via mock API',
-        (tester) async {
-      registerMockBackend();
-      await tester.pumpWidget(const MenulixApp());
-      await tester.pump(AppConstants.splashDuration);
-      await tester.pumpAndSettle();
-
-      final loginButtonFinder = find.widgetWithText(
-        ElevatedButton,
-        AppStrings.loginButton,
-      );
-      expect(tester.widget<ElevatedButton>(loginButtonFinder).onPressed, isNull);
-
-      final textFields = find.byType(TextField);
-      await tester.enterText(textFields.at(0), 'sample-bistro');
-      await tester.enterText(textFields.at(1), '12ab34');
-      await tester.pump();
-
-      expect(
-        tester.widget<TextField>(textFields.at(1)).controller?.text,
-        '1234',
-      );
-      expect(
-        tester.widget<ElevatedButton>(loginButtonFinder).onPressed,
-        isNotNull,
-      );
-
-      await tester.tap(loginButtonFinder);
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('${AppStrings.authenticatedTitle}: sample-bistro'),
-        findsOneWidget,
-      );
-      expect(find.text(AppStrings.sessionActiveMessage), findsOneWidget);
-    });
+    expect(Get.currentRoute, AppRoutes.register);
+    expect(find.text(AppStrings.fullNameLabel), findsOneWidget);
+    expect(find.text(AppStrings.confirmPasswordLabel), findsOneWidget);
   });
 }

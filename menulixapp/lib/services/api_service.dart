@@ -7,62 +7,64 @@ import 'package:http/http.dart' as http;
 import '../localizations/app_strings.dart';
 import '../theme/app_constants.dart';
 import 'api_config.dart';
-import 'cookie_store.dart';
 
 /// Structured exception raised by [ApiService] for HTTP and network failures.
 class ApiException implements Exception {
   const ApiException({
     required this.message,
     this.statusCode,
+    this.errorCode,
     this.isTimeout = false,
     this.isNetworkError = false,
   });
 
   final String message;
   final int? statusCode;
+  final String? errorCode;
   final bool isTimeout;
   final bool isNetworkError;
 
   bool get isUnauthorized => statusCode == 401 || statusCode == 403;
 
   @override
-  String toString() => 'ApiException(statusCode: $statusCode, message: $message)';
+  String toString() =>
+      'ApiException(statusCode: $statusCode, errorCode: $errorCode, message: $message)';
 }
 
-/// Reusable HTTPS client with persistent secure cookie handling.
+/// Reusable HTTPS client using Firebase ID tokens (`Authorization: Bearer`).
 ///
-/// Never logs PINs or cookie values.
+/// Never logs ID tokens or user credentials.
 class ApiService {
   ApiService({
     required this.config,
-    required this.cookieStore,
     http.Client? client,
     this.timeout = AppConstants.apiTimeout,
   }) : _client = client ?? http.Client();
 
   final ApiConfig config;
-  final CookieStore cookieStore;
   final http.Client _client;
   final Duration timeout;
 
+  /// Supplies the current Firebase ID token (optionally force-refreshed).
+  Future<String?> Function({bool forceRefresh})? tokenProvider;
+
   /// Invoked when a protected request returns HTTP 401 or 403.
-  Future<void> Function(int statusCode, String path)? onUnauthorized;
+  Future<void> Function(int statusCode, String? errorCode, String path)?
+      onUnauthorized;
 
   bool get isConfigured => config.baseUrl.isNotEmpty;
 
-  /// Performs a GET request and decodes the JSON object response.
+  /// Performs an authenticated GET request and decodes the JSON object response.
   Future<Map<String, dynamic>> getJson(
     String path, {
     Map<String, String>? queryParameters,
+    String? bearerToken,
     bool notifyUnauthorized = true,
   }) async {
     final uri = config.buildUri(path, queryParameters: queryParameters);
-    final headers = await _buildHeaders(uri);
+    final headers = await _buildHeaders(bearerToken: bearerToken);
 
-    final response = await _send(
-      () => _client.get(uri, headers: headers),
-    );
-    await _captureCookies(uri, response);
+    final response = await _send(() => _client.get(uri, headers: headers));
     return _handleJsonResponse(
       response,
       path: path,
@@ -70,14 +72,18 @@ class ApiService {
     );
   }
 
-  /// Performs a POST request with an optional JSON body.
+  /// Performs an authenticated POST request with an optional JSON body.
   Future<Map<String, dynamic>> postJson(
     String path, {
     Map<String, dynamic>? body,
+    String? bearerToken,
     bool notifyUnauthorized = true,
   }) async {
     final uri = config.buildUri(path);
-    final headers = await _buildHeaders(uri, includeJsonContentType: true);
+    final headers = await _buildHeaders(
+      includeJsonContentType: true,
+      bearerToken: bearerToken,
+    );
 
     final response = await _send(
       () => _client.post(
@@ -86,7 +92,6 @@ class ApiService {
         body: body != null ? jsonEncode(body) : null,
       ),
     );
-    await _captureCookies(uri, response);
     return _handleJsonResponse(
       response,
       path: path,
@@ -94,18 +99,9 @@ class ApiService {
     );
   }
 
-  Future<bool> hasSessionCookie() {
-    return cookieStore.hasCookie(
-      config.baseUri,
-      AppConstants.adminSessionCookieName,
-    );
-  }
-
-  Future<void> clearSessionCookies() => cookieStore.clearAll();
-
-  Future<Map<String, String>> _buildHeaders(
-    Uri uri, {
+  Future<Map<String, String>> _buildHeaders({
     bool includeJsonContentType = false,
+    String? bearerToken,
   }) async {
     final headers = <String, String>{
       'Accept': 'application/json',
@@ -114,23 +110,12 @@ class ApiService {
       headers['Content-Type'] = 'application/json';
     }
 
-    final cookieHeader = await cookieStore.buildCookieHeader(uri);
-    if (cookieHeader != null) {
-      headers['Cookie'] = cookieHeader;
+    final resolvedToken =
+        bearerToken ?? (tokenProvider != null ? await tokenProvider!() : null);
+    if (resolvedToken != null && resolvedToken.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $resolvedToken';
     }
     return headers;
-  }
-
-  Future<void> _captureCookies(Uri uri, http.Response response) async {
-    String? setCookie;
-    response.headers.forEach((key, value) {
-      if (key.toLowerCase() == 'set-cookie') {
-        setCookie = value;
-      }
-    });
-    if (setCookie != null) {
-      await cookieStore.saveFromSetCookieHeader(uri, setCookie);
-    }
   }
 
   Future<http.Response> _send(Future<http.Response> Function() request) async {
@@ -172,19 +157,20 @@ class ApiService {
       return decoded;
     }
 
+    final decodedError = _tryDecodeObject(response.body);
+    final errorCode = decodedError?['error'] as String?;
+
     if ((status == 401 || status == 403) && notifyUnauthorized) {
       final callback = onUnauthorized;
       if (callback != null) {
-        await callback(status, path);
+        await callback(status, errorCode, path);
       }
     }
 
-    final decodedError = _tryDecodeObject(response.body);
-    final serverMessage = decodedError?['error'] as String?;
-
     throw ApiException(
       statusCode: status,
-      message: _mapErrorMessage(status, serverMessage),
+      errorCode: errorCode,
+      message: _mapErrorMessage(status, errorCode),
     );
   }
 
@@ -201,27 +187,29 @@ class ApiService {
     }
   }
 
-  String _mapErrorMessage(int statusCode, String? serverMessage) {
-    switch (statusCode) {
-      case 400:
-        return serverMessage?.isNotEmpty == true
-            ? serverMessage!
-            : AppStrings.badRequestError;
-      case 401:
-        return AppStrings.invalidPinError;
-      case 403:
+  String _mapErrorMessage(int statusCode, String? errorCode) {
+    switch (errorCode) {
+      case 'EMAIL_NOT_VERIFIED':
+        return AppStrings.emailNotVerifiedMessage;
+      case 'ADMIN_NOT_AUTHORIZED':
+        return AppStrings.adminNotAuthorizedError;
+      case 'SESSION_RESTAURANT_MISMATCH':
         return AppStrings.sessionMismatchError;
-      case 404:
-        return AppStrings.notFoundError;
+      case 'SESSION_EXPIRED':
+      case 'INVALID_TOKEN':
+      case 'UNAUTHORIZED':
+        return AppStrings.sessionExpiredMessage;
+    }
+
+    switch (statusCode) {
+      case 401:
+        return AppStrings.sessionExpiredMessage;
+      case 403:
+        return AppStrings.adminNotAuthorizedError;
       case 429:
-        return AppStrings.tooManyAttemptsError;
+        return AppStrings.tooManyRequestsError;
       default:
-        if (statusCode >= 500) {
-          return AppStrings.serverError;
-        }
-        return serverMessage?.isNotEmpty == true
-            ? serverMessage!
-            : AppStrings.serverError;
+        return AppStrings.serverError;
     }
   }
 

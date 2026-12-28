@@ -1,48 +1,54 @@
 import '../localizations/app_strings.dart';
 import '../theme/app_constants.dart';
 
-/// Input validators aligned with the Next.js backend Zod rules
-/// documented in Technical_Handover_Report.pdf (Sections 2.4 & 3.1).
+/// Input validators for Firebase Email/Password authentication.
 abstract final class Validators {
-  static final RegExp _slugPattern = RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$');
-  static final RegExp _digitsOnlyPattern = RegExp(r'^\d+$');
+  static final RegExp _emailPattern = RegExp(
+    r'^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$',
+  );
 
-  /// Normalizes a restaurant slug by trimming whitespace and lowercasing.
-  static String normalizeSlug(String value) => value.trim().toLowerCase();
+  static String normalizeEmail(String value) => value.trim().toLowerCase();
 
-  /// Strips all non-digit characters and caps length to [AppConstants.pinLength].
-  static String sanitizePin(String value) {
-    final digits = value.replaceAll(RegExp(r'\D'), '');
-    if (digits.length > AppConstants.pinLength) {
-      return digits.substring(0, AppConstants.pinLength);
+  static String? validateName(String? rawValue) {
+    final name = (rawValue ?? '').trim();
+    if (name.isEmpty) {
+      return AppStrings.nameRequiredError;
     }
-    return digits;
-  }
-
-  /// Validates the restaurant slug. Returns null when valid.
-  static String? validateSlug(String? rawValue) {
-    final slug = normalizeSlug(rawValue ?? '');
-    if (slug.isEmpty) {
-      return AppStrings.slugRequiredError;
-    }
-    if (AppConstants.reservedSlugs.contains(slug)) {
-      return AppStrings.slugReservedError;
-    }
-    if (!_slugPattern.hasMatch(slug)) {
-      return AppStrings.slugInvalidFormatError;
+    if (name.length < 2) {
+      return AppStrings.nameTooShortError;
     }
     return null;
   }
 
-  /// Validates the 4-digit numeric admin PIN. Returns null when valid.
-  static String? validatePin(String? rawValue) {
-    final pin = rawValue ?? '';
-    if (pin.isEmpty) {
-      return AppStrings.pinRequiredError;
+  static String? validateEmail(String? rawValue) {
+    final email = normalizeEmail(rawValue ?? '');
+    if (email.isEmpty) {
+      return AppStrings.emailRequiredError;
     }
-    if (!_digitsOnlyPattern.hasMatch(pin) ||
-        pin.length != AppConstants.pinLength) {
-      return AppStrings.pinLengthError;
+    if (!_emailPattern.hasMatch(email)) {
+      return AppStrings.emailInvalidError;
+    }
+    return null;
+  }
+
+  static String? validatePassword(String? rawValue) {
+    final password = rawValue ?? '';
+    if (password.isEmpty) {
+      return AppStrings.passwordRequiredError;
+    }
+    if (password.length < AppConstants.minPasswordLength) {
+      return AppStrings.passwordTooShortError;
+    }
+    return null;
+  }
+
+  static String? validateConfirmPassword(String? password, String? confirm) {
+    final value = confirm ?? '';
+    if (value.isEmpty) {
+      return AppStrings.confirmPasswordRequiredError;
+    }
+    if (value != (password ?? '')) {
+      return AppStrings.passwordsDoNotMatchError;
     }
     return null;
   }
