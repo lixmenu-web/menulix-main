@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:menulixapp/localizations/app_strings.dart';
@@ -88,6 +89,8 @@ class _FakeFirebaseClient implements FirebaseAuthClient {
 }
 
 void main() {
+  GoogleFonts.config.allowRuntimeFetching = false;
+
   tearDown(() {
     Get.reset();
   });

@@ -12,6 +12,9 @@ async function GETHandler() {
     restaurantId: auth.restaurantId,
     restaurantSlug: auth.restaurantSlug,
     adminUserId: auth.adminUserId,
+    firebaseUid: auth.firebaseUid,
+    email: auth.email,
+    emailVerified: auth.emailVerified,
   });
 }
 

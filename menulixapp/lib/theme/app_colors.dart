@@ -1,30 +1,70 @@
 import 'package:flutter/material.dart';
 
-/// Color tokens derived from the Menulix Restaurant Admin design system
-/// (Technical_Handover_Report.pdf — Section 6).
+/// Color tokens derived strictly from the approved Menulix UI Kit.
 abstract final class AppColors {
-  // Brand / Primary
-  static const Color primary = Color(0xFF27C499);
-  static const Color primaryHover = Color(0xFF20B08A);
-  static const Color primarySoft = Color(0xFFE6F7F2);
+  // Brand Palette (UI Kit)
+  static const Color deepPurple = Color(0xFF3A0253);
+  static const Color mediumPurple = Color(0xFF6B21A8);
+  static const Color accentOrange = Color(0xFFF59651);
+  static const Color creamGold = Color(0xFFFBD299);
 
-  // Restaurant Admin Light Palette
-  static const Color background = Color(0xFFF7F9F8);
+  // Soft Brand Tints (derived from UI Kit surfaces & buttons)
+  static const Color lavenderSoft = Color(0xFFF3ECF8);
+  static const Color lavenderContainer = Color(0xFFECE2F5);
+  static const Color creamSoft = Color(0xFFFDF0DF);
+  static const Color purpleGradientStart = Color(0xFF6B21A8);
+  static const Color purpleGradientEnd = Color(0xFF3A0253);
+
+  // Primary Semantic Aliases (preserves compatibility with existing views)
+  static const Color primary = mediumPurple;
+  static const Color primaryHover = deepPurple;
+  static const Color primarySoft = lavenderSoft;
+
+  // Light Mode Neutrals
+  static const Color background = Color(0xFFFAF7FC);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color heading = Color(0xFF0F172A);
-  static const Color body = Color(0xFF475569);
-  static const Color muted = Color(0xFF94A3B8);
-  static const Color border = Color(0xFFE5E7EB);
-  static const Color borderStrong = Color(0xFFD1D5DB);
+  static const Color heading = Color(0xFF14101A);
+  static const Color body = Color(0xFF4B4656);
+  static const Color muted = Color(0xFF7C7488);
+  static const Color border = Color(0xFFE5E0EC);
+  static const Color borderStrong = Color(0xFFD5CDE0);
 
-  // Splash / Dark Brand Surface (matches the official black logo background)
-  static const Color splashBackground = Color(0xFF000000);
-  static const Color splashTrack = Color(0xFF1F2937);
+  // Dark Mode Neutrals
+  static const Color darkBackground = Color(0xFF120A1A);
+  static const Color darkSurface = Color(0xFF1D1229);
+  static const Color darkSurfaceElevated = Color(0xFF281938);
+  static const Color darkHeading = Color(0xFFF7F3FB);
+  static const Color darkBody = Color(0xFFC8BBD6);
+  static const Color darkMuted = Color(0xFF9888AD);
+  static const Color darkBorder = Color(0xFF35234A);
+  static const Color darkBorderStrong = Color(0xFF493263);
 
-  // Semantic
-  static const Color error = Color(0xFFDC2626);
-  static const Color errorSoft = Color(0xFFFEF2F2);
-  static const Color info = Color(0xFF0F766E);
-  static const Color infoSoft = Color(0xFFF0FDFA);
+  // Splash Surface
+  static const Color splashBackground = background;
+  static const Color splashTrack = Color(0xFFE6DCF0);
+
+  // Feedback States — Light (UI Kit)
+  static const Color success = Color(0xFF166534);
+  static const Color successSoft = Color(0xFFE8F5EC);
+  static const Color successBorder = Color(0xFFBBE5C8);
+
+  static const Color error = Color(0xFFB42318);
+  static const Color errorSoft = Color(0xFFFDEEEC);
+  static const Color errorBorder = Color(0xFFF8CFC9);
+
+  static const Color info = Color(0xFF1E4E79);
+  static const Color infoSoft = Color(0xFFEBF5FB);
+  static const Color infoBorder = Color(0xFFCBE3F3);
+
+  // Feedback States — Dark
+  static const Color darkSuccess = Color(0xFF6EE7A0);
+  static const Color darkSuccessSoft = Color(0xFF132A1C);
+  static const Color darkError = Color(0xFFFCA5A5);
+  static const Color darkErrorSoft = Color(0xFF301616);
+  static const Color darkInfo = Color(0xFF93C5FD);
+  static const Color darkInfoSoft = Color(0xFF14243A);
+
+  // Fixed Neutrals
   static const Color white = Color(0xFFFFFFFF);
+  static const Color black = Color(0xFF000000);
 }

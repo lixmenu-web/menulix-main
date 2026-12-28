@@ -1,17 +1,37 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isProduction, jsonError } from "@/lib/http";
+import {
+  extractBearerToken,
+  verifyFirebaseIdToken,
+  type VerifiedFirebaseUser,
+} from "@/lib/firebase-admin";
 
-export const ADMIN_COOKIE = "admin_session";
 export const SUPER_ADMIN_COOKIE = "super_admin_session";
-const SESSION_MAX_AGE = 3600;
+const SUPER_ADMIN_SESSION_MAX_AGE = 3600;
 
-export type AdminSession = {
-  restaurantId: string;
-  adminUserId: string;
-  issuedAt: number;
+export type AdminAuthResult =
+  | { error: NextResponse }
+  | {
+      restaurantId: string;
+      restaurantSlug: string;
+      adminUserId: string;
+      firebaseUid: string;
+      email: string | null;
+      emailVerified: boolean;
+    };
+
+export type AdminAuthDependencies = {
+  getAuthorizationHeader?: () => Promise<string | null>;
+  verifyToken?: (token: string) => Promise<VerifiedFirebaseUser>;
+  findAdminByFirebaseUid?: (firebaseUid: string) => Promise<{
+    id: string;
+    restaurantId: string;
+    isActive: boolean;
+    restaurant: { id: string; slug: string };
+  } | null>;
 };
 
 function sessionSecret() {
@@ -55,19 +75,13 @@ function cookieBase() {
     sameSite: "lax" as const,
     secure: isProduction(),
     path: "/",
-    maxAge: SESSION_MAX_AGE,
+    maxAge: SUPER_ADMIN_SESSION_MAX_AGE,
   };
 }
 
-export async function setAdminSession(session: AdminSession) {
-  const store = await cookies();
-  store.set(ADMIN_COOKIE, encodeSigned(JSON.stringify(session)), cookieBase());
-}
-
-export async function clearAdminSession() {
-  const store = await cookies();
-  store.set(ADMIN_COOKIE, "", { ...cookieBase(), maxAge: 0 });
-}
+// ---------------------------------------------------------------------------
+// Super Admin Authentication (preserved independently)
+// ---------------------------------------------------------------------------
 
 export async function setSuperAdminSession() {
   const store = await cookies();
@@ -77,20 +91,6 @@ export async function setSuperAdminSession() {
 export async function clearSuperAdminSession() {
   const store = await cookies();
   store.set(SUPER_ADMIN_COOKIE, "", { ...cookieBase(), maxAge: 0 });
-}
-
-export async function readAdminSessionCookie(): Promise<AdminSession | null> {
-  const store = await cookies();
-  const raw = decodeSigned(store.get(ADMIN_COOKIE)?.value);
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as AdminSession;
-    if (!parsed?.restaurantId || !parsed?.adminUserId || !parsed?.issuedAt) return null;
-    if (Date.now() - parsed.issuedAt > SESSION_MAX_AGE * 1000) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
 }
 
 export async function isSuperAdminAuthenticated() {
@@ -105,50 +105,6 @@ export async function requireSuperAdmin(): Promise<{ error: NextResponse } | { o
   return { ok: true as const };
 }
 
-export async function requireAdminSession(urlSlug?: string): Promise<
-  | { error: NextResponse }
-  | {
-      session: AdminSession;
-      restaurantId: string;
-      restaurantSlug: string;
-      adminUserId: string;
-    }
-> {
-  const session = await readAdminSessionCookie();
-  if (!session) {
-    return { error: jsonError("SESSION_EXPIRED", 401) };
-  }
-
-  const restaurant = await prisma.restaurant.findUnique({
-    where: { id: session.restaurantId },
-    select: { id: true, slug: true },
-  });
-  if (!restaurant) {
-    await clearAdminSession();
-    return { error: jsonError("SESSION_EXPIRED", 401) };
-  }
-
-  const adminUser = await prisma.adminUser.findFirst({
-    where: { id: session.adminUserId, restaurantId: restaurant.id, isActive: true },
-    select: { id: true },
-  });
-  if (!adminUser) {
-    await clearAdminSession();
-    return { error: jsonError("SESSION_EXPIRED", 401) };
-  }
-
-  if (urlSlug && urlSlug !== restaurant.slug) {
-    return { error: jsonError("SESSION_RESTAURANT_MISMATCH", 403) };
-  }
-
-  return {
-    session,
-    restaurantId: restaurant.id,
-    restaurantSlug: restaurant.slug,
-    adminUserId: adminUser.id,
-  };
-}
-
 export function isPin4(pin: unknown): pin is string {
   return typeof pin === "string" && /^\d{4}$/.test(pin);
 }
@@ -158,4 +114,76 @@ export function safeEqual(left: string, right: string) {
   const b = Buffer.from(right);
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
+}
+
+// ---------------------------------------------------------------------------
+// Restaurant Admin Authentication (Firebase ID Token + DB authorization)
+// ---------------------------------------------------------------------------
+
+export async function requireAdminSession(
+  urlSlug?: string,
+  deps?: AdminAuthDependencies,
+): Promise<AdminAuthResult> {
+  const readAuthHeader =
+    deps?.getAuthorizationHeader ??
+    (async () => {
+      const store = await headers();
+      return store.get("authorization");
+    });
+
+  const authHeader = await readAuthHeader();
+  const idToken = extractBearerToken(authHeader);
+  if (!idToken) {
+    return { error: jsonError("UNAUTHORIZED", 401) };
+  }
+
+  let verified: VerifiedFirebaseUser;
+  try {
+    const verify = deps?.verifyToken ?? verifyFirebaseIdToken;
+    verified = await verify(idToken);
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code)
+        : "";
+    if (code === "auth/id-token-expired" || code === "auth/id-token-revoked") {
+      return { error: jsonError("SESSION_EXPIRED", 401) };
+    }
+    return { error: jsonError("INVALID_TOKEN", 401) };
+  }
+
+  if (!verified.emailVerified) {
+    return { error: jsonError("EMAIL_NOT_VERIFIED", 403) };
+  }
+
+  const lookupAdmin =
+    deps?.findAdminByFirebaseUid ??
+    (async (firebaseUid: string) =>
+      prisma.adminUser.findFirst({
+        where: { firebaseUid, isActive: true },
+        select: {
+          id: true,
+          restaurantId: true,
+          isActive: true,
+          restaurant: { select: { id: true, slug: true } },
+        },
+      }));
+
+  const adminUser = await lookupAdmin(verified.uid);
+  if (!adminUser || !adminUser.isActive || !adminUser.restaurant) {
+    return { error: jsonError("ADMIN_NOT_AUTHORIZED", 403) };
+  }
+
+  if (urlSlug && urlSlug !== adminUser.restaurant.slug) {
+    return { error: jsonError("SESSION_RESTAURANT_MISMATCH", 403) };
+  }
+
+  return {
+    restaurantId: adminUser.restaurant.id,
+    restaurantSlug: adminUser.restaurant.slug,
+    adminUserId: adminUser.id,
+    firebaseUid: verified.uid,
+    email: verified.email,
+    emailVerified: verified.emailVerified,
+  };
 }

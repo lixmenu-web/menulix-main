@@ -56,8 +56,9 @@ class LoginView extends GetView<AuthViewModel> {
                             const SizedBox(height: 28),
                             _buildCard(context),
                             const SizedBox(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Text(
                                   AppStrings.noAccountPrompt,
