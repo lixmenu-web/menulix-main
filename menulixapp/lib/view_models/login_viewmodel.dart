@@ -3,20 +3,24 @@ import 'package:get/get.dart';
 
 import '../localizations/app_strings.dart';
 import '../models/login_request_model.dart';
+import '../services/api_service.dart';
 import '../services/auth_repository.dart';
 import '../services/validators.dart';
+import 'session_viewmodel.dart';
 
 /// ViewModel for the Restaurant Admin Login screen.
 ///
-/// Manages form state, validation, PIN visibility, and submission flow.
-/// Phase 01 performs local validation only — no backend call is executed.
+/// Manages form state, validation, backend login, session verification,
+/// and logout actions while keeping all UI rendering inside LoginView.
 class LoginViewModel extends GetxController {
-  LoginViewModel({required AuthRepository authRepository})
-      : _authRepository = authRepository;
+  LoginViewModel({
+    required AuthRepository authRepository,
+    required SessionViewModel sessionViewModel,
+  })  : _authRepository = authRepository,
+        _sessionViewModel = sessionViewModel;
 
-  // Retained for Phase 02 API integration.
-  // ignore: unused_field
   final AuthRepository _authRepository;
+  final SessionViewModel _sessionViewModel;
 
   final TextEditingController slugController = TextEditingController();
   final TextEditingController pinController = TextEditingController();
@@ -27,20 +31,39 @@ class LoginViewModel extends GetxController {
   final RxString pin = ''.obs;
   final RxnString slugError = RxnString();
   final RxnString pinError = RxnString();
+  final RxnString errorMessage = RxnString();
   final RxnString statusMessage = RxnString();
   final RxBool isPinObscured = true.obs;
   final RxBool isLoading = false.obs;
   final RxBool isSubmitted = false.obs;
+
+  RxBool get isAuthenticated => _sessionViewModel.isAuthenticated;
+
+  String? get authenticatedSlug =>
+      _sessionViewModel.session.value?.restaurantSlug;
 
   /// True when both slug and 4-digit numeric PIN satisfy client validation.
   bool get isFormValid =>
       Validators.validateSlug(slug.value) == null &&
       Validators.validatePin(pin.value) == null;
 
+  @override
+  void onInit() {
+    super.onInit();
+    final notice = _sessionViewModel.sessionNotice.value;
+    if (notice != null && notice.isNotEmpty) {
+      errorMessage.value = notice;
+    }
+    if (_sessionViewModel.isAuthenticated.value) {
+      statusMessage.value = AppStrings.sessionActiveMessage;
+    }
+  }
+
   void onSlugChanged(String value) {
     final normalized = Validators.normalizeSlug(value);
     slug.value = normalized;
     statusMessage.value = null;
+    errorMessage.value = null;
 
     if (isSubmitted.value) {
       slugError.value = Validators.validateSlug(normalized);
@@ -61,6 +84,7 @@ class LoginViewModel extends GetxController {
 
     pin.value = sanitized;
     statusMessage.value = null;
+    errorMessage.value = null;
 
     if (isSubmitted.value) {
       pinError.value = Validators.validatePin(sanitized);
@@ -74,7 +98,7 @@ class LoginViewModel extends GetxController {
     isPinObscured.value = !isPinObscured.value;
   }
 
-  void submitLogin() {
+  Future<void> submitLogin() async {
     if (isLoading.value) return;
 
     isSubmitted.value = true;
@@ -95,16 +119,57 @@ class LoginViewModel extends GetxController {
       return;
     }
 
-    // Build the request model matching POST /api/admin/login so Phase 02
-    // can pass it directly to _authRepository.login(request).
-    final request = LoginRequestModel(
-      slug: normalizedSlug,
-      pin: sanitizedPin,
-    );
+    errorMessage.value = null;
+    statusMessage.value = null;
+    isLoading.value = true;
 
-    // Phase 01 intentionally stops before calling the backend API.
-    assert(request.slug.isNotEmpty && request.pin.length == 4);
-    statusMessage.value = AppStrings.phaseOneNoticeMessage;
+    try {
+      final request = LoginRequestModel(
+        slug: normalizedSlug,
+        pin: sanitizedPin,
+      );
+
+      final loginResponse = await _authRepository.login(request);
+
+      // Verify the persisted cookie session against the backend.
+      final verifiedSession = await _authRepository.checkSession();
+      if (verifiedSession == null) {
+        await _authRepository.clearLocalSession();
+        errorMessage.value = AppStrings.sessionExpiredMessage;
+        return;
+      }
+
+      if (verifiedSession.restaurantSlug != normalizedSlug ||
+          verifiedSession.restaurantId != loginResponse.restaurantId) {
+        await _authRepository.clearLocalSession();
+        errorMessage.value = AppStrings.sessionMismatchError;
+        return;
+      }
+
+      _sessionViewModel.setVerifiedSession(verifiedSession);
+      pinController.clear();
+      pin.value = '';
+      isSubmitted.value = false;
+      statusMessage.value = AppStrings.sessionActiveMessage;
+    } on ApiException catch (e) {
+      errorMessage.value = e.message;
+    } catch (_) {
+      errorMessage.value = AppStrings.serverError;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> logout() async {
+    if (isLoading.value) return;
+    isLoading.value = true;
+    try {
+      await _sessionViewModel.logout();
+      statusMessage.value = null;
+      errorMessage.value = null;
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   @override

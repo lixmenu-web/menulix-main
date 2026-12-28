@@ -1,11 +1,33 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:menulixapp/localizations/app_strings.dart';
 import 'package:menulixapp/main.dart';
+import 'package:menulixapp/services/api_config.dart';
+import 'package:menulixapp/services/api_service.dart';
+import 'package:menulixapp/services/auth_repository.dart';
+import 'package:menulixapp/services/cookie_store.dart';
 import 'package:menulixapp/services/validators.dart';
 import 'package:menulixapp/theme/app_constants.dart';
+import 'package:menulixapp/view_models/session_viewmodel.dart';
 import 'package:menulixapp/views/app_routes.dart';
+
+class _TestMemoryStore implements KeyValueStore {
+  final Map<String, String> _data = <String, String>{};
+
+  @override
+  Future<void> delete(String key) async => _data.remove(key);
+
+  @override
+  Future<String?> read(String key) async => _data[key];
+
+  @override
+  Future<void> write(String key, String value) async => _data[key] = value;
+}
 
 void main() {
   tearDown(() {
@@ -36,34 +58,77 @@ void main() {
   });
 
   group('Splash -> Login Flow', () {
+    void registerMockBackend() {
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/admin/login') {
+          return http.Response(
+            jsonEncode({
+              'ok': true,
+              'restaurantId': 'rest_1',
+              'restaurantSlug': 'sample-bistro',
+              'adminUserId': 'admin_1',
+            }),
+            200,
+            headers: {
+              'set-cookie':
+                  'admin_session=tok; Path=/; Max-Age=3600; Secure; HttpOnly',
+            },
+          );
+        }
+        if (request.url.path == '/api/admin/check-session') {
+          return http.Response(
+            jsonEncode({
+              'authenticated': true,
+              'restaurantId': 'rest_1',
+              'restaurantSlug': 'sample-bistro',
+              'adminUserId': 'admin_1',
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+
+      final api = ApiService(
+        config: ApiConfig(baseUrl: 'https://menulix.netlify.app'),
+        cookieStore: CookieStore(storage: _TestMemoryStore()),
+        client: mockClient,
+      );
+      final repo = AuthRepositoryImpl(api);
+      Get.put<ApiService>(api, permanent: true);
+      Get.put<AuthRepository>(repo, permanent: true);
+      Get.put<SessionViewModel>(
+        SessionViewModel(authRepository: repo, apiService: api),
+        permanent: true,
+      );
+    }
+
     testWidgets('shows splash for 5 seconds then replaces with login',
         (tester) async {
+      registerMockBackend();
       await tester.pumpWidget(const MenulixApp());
 
-      // Splash screen is visible initially.
       expect(Get.currentRoute, AppRoutes.splash);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text(AppStrings.splashLoadingLabel), findsOneWidget);
 
-      // Still on splash at 4 seconds.
       await tester.pump(const Duration(seconds: 4));
       expect(Get.currentRoute, AppRoutes.splash);
 
-      // Navigates to login at 5 seconds.
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
       expect(Get.currentRoute, AppRoutes.login);
       expect(find.text(AppStrings.loginTitle), findsOneWidget);
 
-      // Back button cannot return to Splash because Get.offNamed replaced it.
       final canPop = Navigator.of(tester.element(find.text(AppStrings.loginTitle)))
           .canPop();
       expect(canPop, isFalse);
     });
 
-    testWidgets('validates slug and 4-digit PIN before enabling login',
+    testWidgets('validates slug and 4-digit PIN and authenticates via mock API',
         (tester) async {
+      registerMockBackend();
       await tester.pumpWidget(const MenulixApp());
       await tester.pump(AppConstants.splashDuration);
       await tester.pumpAndSettle();
@@ -79,7 +144,6 @@ void main() {
       await tester.enterText(textFields.at(1), '12ab34');
       await tester.pump();
 
-      // Non-digits stripped, button enabled now.
       expect(
         tester.widget<TextField>(textFields.at(1)).controller?.text,
         '1234',
@@ -90,10 +154,13 @@ void main() {
       );
 
       await tester.tap(loginButtonFinder);
-      await tester.pump();
+      await tester.pumpAndSettle();
 
-      expect(find.text(AppStrings.phaseOneNoticeTitle), findsOneWidget);
-      expect(find.text(AppStrings.phaseOneNoticeMessage), findsOneWidget);
+      expect(
+        find.text('${AppStrings.authenticatedTitle}: sample-bistro'),
+        findsOneWidget,
+      );
+      expect(find.text(AppStrings.sessionActiveMessage), findsOneWidget);
     });
   });
 }

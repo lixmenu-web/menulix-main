@@ -1,5 +1,4 @@
-/// Basic restaurant metadata returned by `GET /data/restaurant?slug=`.
-/// Used on the admin login screen to display restaurant branding (Phase 02).
+/// Restaurant branding summary returned by `GET /api/{slug}/admin/bootstrap`.
 class RestaurantModel {
   const RestaurantModel({
     required this.id,
@@ -14,11 +13,17 @@ class RestaurantModel {
   final String? logoUrl;
 
   factory RestaurantModel.fromJson(Map<String, dynamic> json) {
+    final id = json['id'] as String? ?? '';
+    final slug = json['slug'] as String? ?? '';
+    final nameEn = json['nameEn'] as String? ??
+        json['name'] as String? ??
+        slug;
+
     return RestaurantModel(
-      id: json['id'] as String? ?? '',
-      slug: json['slug'] as String? ?? '',
-      nameEn: json['nameEn'] as String? ?? '',
-      logoUrl: json['logoUrl'] as String?,
+      id: id,
+      slug: slug,
+      nameEn: nameEn,
+      logoUrl: json['logoUrl'] as String? ?? json['logoR2Url'] as String?,
     );
   }
 }

@@ -140,10 +140,52 @@ class LoginView extends GetView<LoginViewModel> {
             ),
           ),
           Obx(() {
+            final error = controller.errorMessage.value;
             final message = controller.statusMessage.value;
+            final isAuthed = controller.isAuthenticated.value;
+
+            if (error != null && error.isNotEmpty) {
+              return Padding(
+                padding: const EdgeInsets.only(top: 16, bottom: 16),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.errorSoft,
+                    borderRadius:
+                        BorderRadius.circular(AppConstants.inputRadius),
+                    border: Border.all(
+                      color: AppColors.error.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        size: 18,
+                        color: AppColors.error,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          error,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.error,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
             if (message == null || message.isEmpty) {
               return const SizedBox(height: 22);
             }
+
             return Padding(
               padding: const EdgeInsets.only(top: 16, bottom: 16),
               child: Container(
@@ -168,9 +210,11 @@ class LoginView extends GetView<LoginViewModel> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            AppStrings.phaseOneNoticeTitle,
-                            style: TextStyle(
+                          Text(
+                            isAuthed && controller.authenticatedSlug != null
+                                ? '${AppStrings.authenticatedTitle}: ${controller.authenticatedSlug}'
+                                : AppStrings.authenticatedTitle,
+                            style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppColors.info,
@@ -185,6 +229,25 @@ class LoginView extends GetView<LoginViewModel> {
                               height: 1.35,
                             ),
                           ),
+                          if (isAuthed) ...[
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed: controller.isLoading.value
+                                    ? null
+                                    : controller.logout,
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(0, 28),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  foregroundColor: AppColors.info,
+                                ),
+                                child: const Text(AppStrings.logoutButton),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

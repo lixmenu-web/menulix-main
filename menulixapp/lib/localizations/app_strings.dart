@@ -33,8 +33,31 @@ abstract final class AppStrings {
   static const String pinRequiredError = 'Please enter your 4-digit PIN.';
   static const String pinLengthError = 'PIN must be exactly 4 digits.';
 
-  // Phase 01 notice (no backend connected yet)
-  static const String phaseOneNoticeTitle = 'Validation Passed';
-  static const String phaseOneNoticeMessage =
-      'Login UI is ready. Backend authentication will be connected in Phase 02.';
+  // Authentication & Session
+  static const String signingInLabel = 'Signing in...';
+  static const String logoutButton = 'Logout';
+  static const String authenticatedTitle = 'Authenticated';
+  static const String sessionActiveMessage =
+      'Session verified for this restaurant. Dashboard will be added in Phase 03.';
+  static const String sessionExpiredMessage =
+      'Your session has expired. Please log in again.';
+  static const String sessionMismatchError =
+      'Authenticated session does not match the requested restaurant.';
+  static const String missingSessionCookieError =
+      'Server did not establish a valid session cookie.';
+
+  // API Errors
+  static const String badRequestError = 'Invalid login details. Please check your input.';
+  static const String invalidPinError = 'Invalid PIN or restaurant slug.';
+  static const String notFoundError = 'Restaurant not found or has no admin accounts.';
+  static const String tooManyAttemptsError =
+      'Too many login attempts. Please try again later.';
+  static const String serverError =
+      'A server error occurred. Please try again later.';
+  static const String networkUnavailableError =
+      'Unable to reach the server. Check your internet connection.';
+  static const String requestTimeoutError =
+      'The request timed out. Please try again.';
+  static const String invalidResponseError =
+      'Received an unexpected response from the server.';
 }

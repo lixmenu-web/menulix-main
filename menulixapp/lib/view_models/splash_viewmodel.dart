@@ -4,12 +4,12 @@ import 'package:get/get.dart';
 
 import '../theme/app_constants.dart';
 import '../views/app_routes.dart';
+import 'session_viewmodel.dart';
 
 /// ViewModel for the Splash screen.
 ///
-/// Owns the 5-second navigation timer and smooth progress state.
-/// Automatically replaces the Splash route with Login so the user
-/// cannot return to Splash via the back button.
+/// Owns the 5-second navigation timer and smooth progress state while
+/// checking whether a valid persisted session already exists.
 class SplashViewModel extends GetxController {
   final RxDouble progress = 0.0.obs;
 
@@ -21,6 +21,13 @@ class SplashViewModel extends GetxController {
   void onReady() {
     super.onReady();
     _startSplashSequence();
+    _restoreSessionInBackground();
+  }
+
+  void _restoreSessionInBackground() {
+    if (Get.isRegistered<SessionViewModel>()) {
+      unawaited(Get.find<SessionViewModel>().restoreSession());
+    }
   }
 
   void _startSplashSequence() {

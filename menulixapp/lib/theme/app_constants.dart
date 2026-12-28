@@ -27,9 +27,18 @@ abstract final class AppConstants {
   static const double inputRadius = 8.0;
   static const double maxFormWidth = 440.0;
 
-  // Backend API Contract Paths (for Phase 02 integration)
+  // Backend API Configuration
+  static const String defaultApiBaseUrl = 'https://menulix.netlify.app';
+  static const String frontendBaseUrl = 'https://menulix-frontend.netlify.app';
+  static const Duration apiTimeout = Duration(seconds: 15);
+  static const String adminSessionCookieName = 'admin_session';
+
+  // Backend API Contract Paths
   static const String apiAdminLogin = '/api/admin/login';
   static const String apiAdminLogout = '/api/admin/logout';
   static const String apiAdminCheckSession = '/api/admin/check-session';
   static const String apiRestaurantPublicData = '/data/restaurant';
+
+  static String apiAdminBootstrap(String slug) =>
+      '/api/${Uri.encodeComponent(slug)}/admin/bootstrap';
 }

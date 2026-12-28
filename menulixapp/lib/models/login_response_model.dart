@@ -1,24 +1,36 @@
 /// Response payload for `POST /api/admin/login`.
-/// Contract reference: Technical_Handover_Report.pdf — Section 7.3.
+/// Matches the live Next.js backend (`apps/backend/app/api/admin/login/route.ts`).
 class LoginResponseModel {
   const LoginResponseModel({
-    required this.success,
-    required this.adminId,
+    required this.ok,
+    required this.adminUserId,
     required this.restaurantId,
-    required this.slug,
+    required this.restaurantSlug,
   });
 
-  final bool success;
-  final String adminId;
+  final bool ok;
+  final String adminUserId;
   final String restaurantId;
-  final String slug;
+  final String restaurantSlug;
 
   factory LoginResponseModel.fromJson(Map<String, dynamic> json) {
+    final ok = json['ok'] as bool? ?? false;
+    final adminUserId = json['adminUserId'] as String? ?? '';
+    final restaurantId = json['restaurantId'] as String? ?? '';
+    final restaurantSlug = json['restaurantSlug'] as String? ?? '';
+
+    if (!ok ||
+        adminUserId.isEmpty ||
+        restaurantId.isEmpty ||
+        restaurantSlug.isEmpty) {
+      throw const FormatException('Invalid login response.');
+    }
+
     return LoginResponseModel(
-      success: json['success'] as bool? ?? false,
-      adminId: json['adminId'] as String? ?? '',
-      restaurantId: json['restaurantId'] as String? ?? '',
-      slug: json['slug'] as String? ?? '',
+      ok: ok,
+      adminUserId: adminUserId,
+      restaurantId: restaurantId,
+      restaurantSlug: restaurantSlug,
     );
   }
 }
