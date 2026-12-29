@@ -35,7 +35,7 @@ abstract final class AppConstants {
   static const double bottomNavHeight = 68.0;
 
   // Backend API Configuration
-  static const String defaultApiBaseUrl = 'https://menulix.netlify.app';
+  static const String defaultApiBaseUrl = 'https://menulix.netlify.app/';
   static const String frontendBaseUrl = 'https://menulix-frontend.netlify.app';
   static const Duration apiTimeout = Duration(seconds: 15);
 

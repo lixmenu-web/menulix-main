@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const ALLOWED_ORIGINS = [
+  "http://localhost:50266",
   "https://menulix-frontend.netlify.app",
 ];
 
