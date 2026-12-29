@@ -28,10 +28,10 @@ void main() {
 
   group('Design System Tokens', () {
     test('brand colors match approved Menulix UI Kit', () {
-      expect(AppColors.deepPurple, const Color(0xFF3A0253));
-      expect(AppColors.mediumPurple, const Color(0xFF6B21A8));
-      expect(AppColors.accentOrange, const Color(0xFFF59651));
-      expect(AppColors.creamGold, const Color(0xFFFBD299));
+      expect(AppColors.deepPurple, const Color(0xFF3A0353));
+      expect(AppColors.mediumPurple, const Color(0xFF804A8A));
+      expect(AppColors.accentOrange, const Color(0xFFF59E51));
+      expect(AppColors.creamGold, const Color(0xFFF8D299));
     });
 
     test('asset paths point to existing repository image names', () {

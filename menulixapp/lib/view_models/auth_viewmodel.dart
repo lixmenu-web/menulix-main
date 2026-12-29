@@ -39,9 +39,14 @@ class AuthViewModel extends GetxController {
   final FocusNode registerPasswordFocus = FocusNode();
   final FocusNode registerConfirmPasswordFocus = FocusNode();
 
+  // Forgot password controllers
+  final TextEditingController forgotEmailController = TextEditingController();
+  final FocusNode forgotEmailFocus = FocusNode();
+
   // Field validation errors
   final RxnString loginEmailError = RxnString();
   final RxnString loginPasswordError = RxnString();
+  final RxnString forgotEmailError = RxnString();
   final RxnString registerNameError = RxnString();
   final RxnString registerEmailError = RxnString();
   final RxnString registerPasswordError = RxnString();
@@ -114,6 +119,20 @@ class AuthViewModel extends GetxController {
   void goToLogin() {
     _clearBanners();
     Get.offNamed<void>(AppRoutes.login);
+  }
+
+  void goToForgotPassword() {
+    _clearBanners();
+    forgotEmailError.value = null;
+    if (forgotEmailController.text.isEmpty &&
+        loginEmailController.text.isNotEmpty) {
+      forgotEmailController.text = loginEmailController.text.trim();
+    }
+    Get.toNamed<void>(AppRoutes.forgotPassword);
+  }
+
+  void goToCheckYourEmail() {
+    Get.toNamed<void>(AppRoutes.checkYourEmail);
   }
 
   Future<void> signInWithEmail() async {
@@ -257,6 +276,32 @@ class AuthViewModel extends GetxController {
     }
   }
 
+  Future<void> sendPasswordResetFromForgotScreen() async {
+    if (isLoading.value) return;
+
+    final email = Validators.normalizeEmail(forgotEmailController.text);
+    final emailValidation = Validators.validateEmail(email);
+    forgotEmailError.value = emailValidation;
+    if (emailValidation != null) return;
+
+    _clearBanners();
+    isLoading.value = true;
+
+    try {
+      await _authRepository.sendPasswordResetEmail(email);
+      loginEmailController.text = email;
+      successTitle.value = AppStrings.passwordResetTitle;
+      successMessage.value = AppStrings.passwordResetSentMessage;
+      goToCheckYourEmail();
+    } on AuthFailure catch (e) {
+      errorMessage.value = e.message;
+    } catch (_) {
+      errorMessage.value = AppStrings.serverError;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
   Future<void> resendVerificationEmail() async {
     if (isLoading.value) return;
     isLoading.value = true;
@@ -322,6 +367,8 @@ class AuthViewModel extends GetxController {
     loginPasswordController.dispose();
     loginEmailFocus.dispose();
     loginPasswordFocus.dispose();
+    forgotEmailController.dispose();
+    forgotEmailFocus.dispose();
     registerNameController.dispose();
     registerEmailController.dispose();
     registerPasswordController.dispose();

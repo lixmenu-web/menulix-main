@@ -2,18 +2,18 @@ import 'package:flutter/material.dart';
 
 /// Color tokens derived strictly from the approved Menulix UI Kit.
 abstract final class AppColors {
-  // Brand Palette (UI Kit)
-  static const Color deepPurple = Color(0xFF3A0253);
-  static const Color mediumPurple = Color(0xFF6B21A8);
-  static const Color accentOrange = Color(0xFFF59651);
-  static const Color creamGold = Color(0xFFFBD299);
+  // Brand Palette (Menulix)
+  static const Color deepPurple = Color(0xFF3A0353);
+  static const Color mediumPurple = Color(0xFF804A8A);
+  static const Color accentOrange = Color(0xFFF59E51);
+  static const Color creamGold = Color(0xFFF8D299);
 
   // Soft Brand Tints (derived from UI Kit surfaces & buttons)
   static const Color lavenderSoft = Color(0xFFF3ECF8);
   static const Color lavenderContainer = Color(0xFFECE2F5);
   static const Color creamSoft = Color(0xFFFDF0DF);
-  static const Color purpleGradientStart = Color(0xFF6B21A8);
-  static const Color purpleGradientEnd = Color(0xFF3A0253);
+  static const Color purpleGradientStart = Color(0xFF804A8A);
+  static const Color purpleGradientEnd = Color(0xFF3A0353);
 
   // Primary Semantic Aliases (preserves compatibility with existing views)
   static const Color primary = mediumPurple;

@@ -99,6 +99,33 @@ class ApiService {
     );
   }
 
+  /// Performs an authenticated PUT request with an optional JSON body.
+  Future<Map<String, dynamic>> putJson(
+    String path, {
+    Map<String, dynamic>? body,
+    String? bearerToken,
+    bool notifyUnauthorized = true,
+  }) async {
+    final uri = config.buildUri(path);
+    final headers = await _buildHeaders(
+      includeJsonContentType: true,
+      bearerToken: bearerToken,
+    );
+
+    final response = await _send(
+      () => _client.put(
+        uri,
+        headers: headers,
+        body: body != null ? jsonEncode(body) : null,
+      ),
+    );
+    return _handleJsonResponse(
+      response,
+      path: path,
+      notifyUnauthorized: notifyUnauthorized,
+    );
+  }
+
   Future<Map<String, String>> _buildHeaders({
     bool includeJsonContentType = false,
     String? bearerToken,
