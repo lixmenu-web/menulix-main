@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { chromeText } from '../lib/i18n'
 import {
@@ -19,6 +19,8 @@ interface LanguageSelectionModalProps {
   onClose: () => void
 }
 
+const subscribeNoop = () => () => {}
+
 export function LanguageSelectionModal({
   open,
   language,
@@ -27,14 +29,10 @@ export function LanguageSelectionModal({
   onClose,
 }: LanguageSelectionModalProps) {
   const closeRef = useRef<HTMLButtonElement>(null)
-  const [mounted, setMounted] = useState(false)
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false)
   const script = isLatinLanguage(language) ? 'latin' : 'arabic'
   const attrs = getScriptAttributes(language)
   const direction = getTemplateDirection(language)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
 
   useEffect(() => {
     if (!open) return

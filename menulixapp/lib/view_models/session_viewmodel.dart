@@ -105,7 +105,8 @@ class SessionViewModel extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  /// Re-checks email verification and backend restaurant authorization.
+  /// Re-checks backend restaurant authorization for the signed-in Firebase user.
+  /// Email verification is not required.
   Future<AuthStatus> revalidateCurrentUser({
     bool forceRefreshToken = false,
   }) async {
@@ -116,12 +117,6 @@ class SessionViewModel extends GetxController with WidgetsBindingObserver {
     }
 
     firebaseUser.value = user;
-    if (!user.emailVerified) {
-      session.value = null;
-      restaurant.value = null;
-      status.value = AuthStatus.emailUnverified;
-      return AuthStatus.emailUnverified;
-    }
 
     try {
       final verified = await _authRepository.verifyBackendAuthorization(
@@ -131,18 +126,12 @@ class SessionViewModel extends GetxController with WidgetsBindingObserver {
       await _loadRestaurantBootstrap(verified.restaurantSlug);
       return AuthStatus.authorized;
     } on ApiException catch (e) {
-      if (e.errorCode == 'EMAIL_NOT_VERIFIED') {
-        session.value = null;
-        restaurant.value = null;
-        status.value = AuthStatus.emailUnverified;
-        return AuthStatus.emailUnverified;
-      }
       if (e.errorCode == 'ADMIN_NOT_AUTHORIZED' ||
           e.errorCode == 'SESSION_RESTAURANT_MISMATCH') {
         session.value = null;
         restaurant.value = null;
         status.value = AuthStatus.pendingOnboarding;
-        sessionNotice.value = AppStrings.pendingOnboardingMessage;
+        sessionNotice.value = null;
         return AuthStatus.pendingOnboarding;
       }
       if (e.statusCode == 401) {
@@ -175,7 +164,7 @@ class SessionViewModel extends GetxController with WidgetsBindingObserver {
     session.value = null;
     restaurant.value = null;
     status.value = AuthStatus.pendingOnboarding;
-    sessionNotice.value = AppStrings.pendingOnboardingMessage;
+    sessionNotice.value = null;
   }
 
   void setEmailUnverified(AuthUserModel user) {
@@ -185,7 +174,11 @@ class SessionViewModel extends GetxController with WidgetsBindingObserver {
     status.value = AuthStatus.emailUnverified;
   }
 
-  /// Handles HTTP 401/403 from protected backend APIs once without redirect loops.
+  /// Handles HTTP 401/403 from protected backend APIs according to their meaning.
+  ///
+  /// - 401 (expired/invalid token): signs out and redirects to Login.
+  /// - 403 ADMIN_NOT_AUTHORIZED: keeps Firebase session active and routes to onboarding.
+  /// - 403 SESSION_RESTAURANT_MISMATCH: preserves authorized session for the user's own restaurant.
   Future<void> handleUnauthorized({
     required int statusCode,
     String? errorCode,
@@ -194,17 +187,28 @@ class SessionViewModel extends GetxController with WidgetsBindingObserver {
     _isHandlingUnauthorized = true;
 
     try {
-      if (errorCode == 'ADMIN_NOT_AUTHORIZED' ||
-          errorCode == 'SESSION_RESTAURANT_MISMATCH') {
+      if (statusCode == 403 && errorCode == 'SESSION_RESTAURANT_MISMATCH') {
+        sessionNotice.value = AppStrings.sessionMismatchError;
+        return;
+      }
+
+      if (statusCode == 403 && errorCode == 'ADMIN_NOT_AUTHORIZED') {
         session.value = null;
         restaurant.value = null;
         status.value = AuthStatus.pendingOnboarding;
-        sessionNotice.value = AppStrings.sessionMismatchError;
-      } else {
-        await _authRepository.signOut();
-        _clearState();
-        sessionNotice.value = AppStrings.sessionExpiredMessage;
+        sessionNotice.value = null;
+        if (Get.currentRoute != AppRoutes.restaurantRegistration &&
+            Get.currentRoute != AppRoutes.login &&
+            Get.currentRoute != AppRoutes.splash &&
+            Get.key.currentState != null) {
+          Get.offAllNamed<void>(AppRoutes.restaurantRegistration);
+        }
+        return;
       }
+
+      await _authRepository.signOut();
+      _clearState();
+      sessionNotice.value = AppStrings.sessionExpiredMessage;
 
       if (Get.currentRoute != AppRoutes.login &&
           Get.currentRoute != AppRoutes.splash) {

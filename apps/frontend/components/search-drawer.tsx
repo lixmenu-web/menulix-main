@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { X, Search as SearchIcon } from 'lucide-react'
 import { Language } from '@/lib/i18n'
 import { getLocalizedText } from '@/lib/i18n'
@@ -34,22 +34,16 @@ export function SearchDrawer({
   onItemClick,
 }: SearchDrawerProps) {
   const [searchQuery, setSearchQuery] = useState('')
-  const [filteredItems, setFilteredItems] = useState<Item[]>([])
   const scrollYRef = useRef<number>(0)
   const contentRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setFilteredItems([])
-      return
-    }
-
+  const filteredItems = useMemo(() => {
+    if (!searchQuery.trim()) return []
     const query = searchQuery.toLowerCase()
-    const filtered = items.filter((item) => {
+    return items.filter((item) => {
       const name = getLocalizedText(item, currentLang).toLowerCase()
       return name.includes(query)
     })
-    setFilteredItems(filtered)
   }, [searchQuery, items, currentLang])
 
   // Lock background scroll when search is open. useLayoutEffect keeps this in

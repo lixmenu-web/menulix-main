@@ -18,10 +18,9 @@ import { detectOverflow } from '@/lib/debug-overflow'
 import {
   applyMenuThemeCssVariables,
   fetchThemeData,
-  THEME_UPDATED_EVENT,
 } from '@/lib/theme-client'
 import { fetchPublicRestaurant } from '@/lib/restaurant-client'
-import type { MenuPageInitialData, MenuItem, MenuSection, MenuCategory } from '@/lib/menu-types'
+import type { MenuPageInitialData, MenuItem, MenuSection } from '@/lib/menu-types'
 import { parseMenuLanguage } from '@/lib/menu-types'
 import { restoreWindowScrollInstant } from '@/lib/restore-window-scroll'
 import { ChevronUp } from 'lucide-react'
@@ -40,7 +39,6 @@ interface BasketItem {
 
 type Item = MenuItem
 type Section = MenuSection
-type Category = MenuCategory
 
 interface MenuPageClientProps {
   slug: string
@@ -64,7 +62,7 @@ function mapInitialCategoryCache(
 export function MenuPageClient({ slug, initialLang, initialData }: MenuPageClientProps) {
   const router = useRouter()
   const [currentLang, setCurrentLang] = useState<Language>(initialLang)
-  const [sections, setSections] = useState<Section[]>(() =>
+  const [sections] = useState<Section[]>(() =>
     mapSectionsWithoutItems(initialData.sections)
   )
   const [activeSectionId, setActiveSectionId] = useState<string | null>(
@@ -73,14 +71,14 @@ export function MenuPageClient({ slug, initialLang, initialData }: MenuPageClien
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(
     initialData.initialCategoryId
   )
-  const [isLoadingMenu, setIsLoadingMenu] = useState(false)
+  const [isLoadingMenu] = useState(false)
   const [selectedItem, setSelectedItem] = useState<Item | null>(null)
   const [isItemModalOpen, setIsItemModalOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [isBasketOpen, setIsBasketOpen] = useState(false)
   const [basket, setBasket] = useState<BasketItem[]>([])
   const [restaurant, setRestaurant] = useState(initialData.restaurant)
-  const [footerLogoUrl, setFooterLogoUrl] = useState<string | null>(initialData.footerLogoUrl)
+  const [footerLogoUrl] = useState<string | null>(initialData.footerLogoUrl)
   const [allItems, setAllItems] = useState<Item[]>(initialData.initialAllItems)
   const [shouldAnimateBasket, setShouldAnimateBasket] = useState(false)
   const [isFirstAdd, setIsFirstAdd] = useState(false)
@@ -107,7 +105,17 @@ export function MenuPageClient({ slug, initialLang, initialData }: MenuPageClien
   const fetchingSectionsRef = useRef<Set<string>>(new Set())
   const [loadingSectionIds, setLoadingSectionIds] = useState<Set<string>>(() => new Set())
   // Track background image load state for logo priority control
-  const [bgLoaded, setBgLoaded] = useState(false)
+  const [loadedBgUrl, setLoadedBgUrl] = useState<string | null>(null)
+  const bgLoaded =
+    !theme?.menuBackgroundR2Url || loadedBgUrl === theme.menuBackgroundR2Url
+  const setBgLoaded = useCallback(
+    (loaded: boolean) => {
+      if (loaded) {
+        setLoadedBgUrl(theme?.menuBackgroundR2Url ?? null)
+      }
+    },
+    [theme?.menuBackgroundR2Url]
+  )
   
   // Keep ref in sync with state
   useEffect(() => {
@@ -140,25 +148,28 @@ export function MenuPageClient({ slug, initialLang, initialData }: MenuPageClien
 
   // Preload background image immediately when URL becomes available
   useEffect(() => {
-    if (!theme?.menuBackgroundR2Url) {
-      setBgLoaded(true)
+    const bgUrl = theme?.menuBackgroundR2Url
+    if (!bgUrl) {
       return
     }
 
-    setBgLoaded(false)
     // Preload the background image immediately using Image constructor
     // This starts the download before React renders the <img> element
     const img = new Image()
-    img.src = theme.menuBackgroundR2Url
+    img.src = bgUrl
     // Optional: Set decoding to async for better performance
     img.decoding = 'async'
     // Track when background loads
     img.onload = () => {
-      setBgLoaded(true)
+      setLoadedBgUrl(bgUrl)
     }
     img.onerror = () => {
       // Even on error, allow logos to load (don't block forever)
-      setBgLoaded(true)
+      setLoadedBgUrl(bgUrl)
+    }
+    return () => {
+      img.onload = null
+      img.onerror = null
     }
   }, [theme?.menuBackgroundR2Url])
   
@@ -294,18 +305,17 @@ export function MenuPageClient({ slug, initialLang, initialData }: MenuPageClien
   }, [slug]) // Dependency on slug
 
   useEffect(() => {
-    setCurrentLang(initialLang)
-  }, [initialLang])
-
-  useEffect(() => {
     const syncLangFromUrl = () => {
       const urlLang = parseMenuLanguage(new URLSearchParams(window.location.search).get('lang'))
       setCurrentLang(urlLang)
     }
 
-    syncLangFromUrl()
+    const frame = window.requestAnimationFrame(syncLangFromUrl)
     window.addEventListener('popstate', syncLangFromUrl)
-    return () => window.removeEventListener('popstate', syncLangFromUrl)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('popstate', syncLangFromUrl)
+    }
   }, [slug])
 
   useLayoutEffect(() => {
@@ -327,13 +337,15 @@ export function MenuPageClient({ slug, initialLang, initialData }: MenuPageClien
         (section) => section.id === savedSectionId && section.isActive
       )
       if (savedSection) {
-        setActiveSectionId(savedSection.id)
-        const sortedCategories = savedSection.categories
-          .filter((category) => category.isActive)
-          .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-        if (sortedCategories.length > 0) {
-          setActiveCategoryId(sortedCategories[0].id)
-        }
+        queueMicrotask(() => {
+          setActiveSectionId(savedSection.id)
+          const sortedCategories = savedSection.categories
+            .filter((category) => category.isActive)
+            .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
+          if (sortedCategories.length > 0) {
+            setActiveCategoryId(sortedCategories[0].id)
+          }
+        })
       }
     } else if (initialData.initialSectionId) {
       localStorage.setItem(storageKey, initialData.initialSectionId)
@@ -345,7 +357,10 @@ export function MenuPageClient({ slug, initialLang, initialData }: MenuPageClien
     const savedBasket = localStorage.getItem(basketKey)
     if (savedBasket) {
       try {
-        setBasket(JSON.parse(savedBasket))
+        const parsed = JSON.parse(savedBasket) as BasketItem[]
+        queueMicrotask(() => {
+          setBasket(parsed)
+        })
       } catch (error) {
         console.error('Error loading basket:', error)
       }
@@ -359,8 +374,15 @@ export function MenuPageClient({ slug, initialLang, initialData }: MenuPageClien
   }, [slug])
 
   useEffect(() => {
-    if (activeSectionId) {
-      fetchSectionItems(activeSectionId)
+    if (!activeSectionId) return
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) {
+        void fetchSectionItems(activeSectionId)
+      }
+    })
+    return () => {
+      cancelled = true
     }
   }, [activeSectionId, fetchSectionItems])
 
@@ -885,9 +907,10 @@ export function MenuPageClient({ slug, initialLang, initialData }: MenuPageClien
 
   // Group items by category - include ALL categories, even if no items loaded yet
   const itemsByCategory = useMemo(() => {
-    if (!activeSection || !Array.isArray(activeSection.categories)) return []
+    const currentSection = sections.find((entry) => entry.id === activeSectionId)
+    if (!currentSection || !Array.isArray(currentSection.categories)) return []
     
-    return activeSection.categories
+    return currentSection.categories
       .filter((c) => c?.isActive !== false)
       .sort((a, b) => (a?.sortOrder || 0) - (b?.sortOrder || 0))
       .map((category) => {
@@ -900,7 +923,7 @@ export function MenuPageClient({ slug, initialLang, initialData }: MenuPageClien
             .sort((a, b) => (a?.sortOrder || 0) - (b?.sortOrder || 0))
         }
       })
-  }, [activeSection, categoryItemsCache])
+  }, [sections, activeSectionId, categoryItemsCache])
 
 
   const handleCategoryClick = (categoryId: string) => {

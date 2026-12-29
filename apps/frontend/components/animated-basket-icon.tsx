@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useEffect } from 'react'
 import { ShoppingBasket } from 'lucide-react'
 
 interface AnimatedBasketIconProps {
@@ -18,25 +18,14 @@ export function AnimatedBasketIcon({
   onAnimationComplete,
   isFirstAdd,
 }: AnimatedBasketIconProps) {
-  const [isVisible, setIsVisible] = useState(false)
-  const [isAnimating, setIsAnimating] = useState(false)
-
-  useEffect(() => {
-    if (itemCount > 0) {
-      setIsVisible(true)
-    } else {
-      setIsVisible(false)
-    }
-  }, [itemCount])
+  const isVisible = itemCount > 0
+  const isAnimating = shouldAnimate && isFirstAdd && itemCount > 0
 
   useEffect(() => {
     // Only animate on first add
     if (shouldAnimate && isFirstAdd && itemCount > 0) {
-      setIsAnimating(true)
-      
       // Complete animation after duration
       const timer = setTimeout(() => {
-        setIsAnimating(false)
         onAnimationComplete()
       }, 800) // Animation duration
       

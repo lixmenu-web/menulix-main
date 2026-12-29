@@ -1,12 +1,30 @@
+import '../models/admin_session_model.dart';
 import '../models/admin_statistics_model.dart';
 import '../models/restaurant_model.dart';
 import 'api_service.dart';
 
-/// Repository wrapping existing read/update admin endpoints used in Phase 2.
+/// Result returned by `POST /api/admin/register-restaurant`.
+class RestaurantRegistrationResult {
+  const RestaurantRegistrationResult({
+    required this.restaurant,
+    required this.session,
+    this.alreadyRegistered = false,
+  });
+
+  final RestaurantModel restaurant;
+  final AdminSessionModel session;
+  final bool alreadyRegistered;
+}
+
+/// Repository wrapping existing read/update/onboarding admin endpoints.
 abstract class AdminRepository {
   Future<RestaurantModel> fetchRestaurantBootstrap(String slug);
   Future<AdminStatisticsModel> fetchStatistics();
   Future<RestaurantModel> fetchSettings();
+  Future<RestaurantRegistrationResult> registerRestaurant({
+    required String nameEn,
+    String? phoneNumber,
+  });
   Future<RestaurantModel> updateRestaurantSettings({
     required String nameEn,
     String? phoneNumber,
@@ -39,6 +57,38 @@ class AdminRepositoryImpl implements AdminRepository {
     final json = await _apiService.getJson('/api/admin/settings');
     final settingsJson = json['settings'] as Map<String, dynamic>? ?? json;
     return RestaurantModel.fromJson(settingsJson);
+  }
+
+  @override
+  Future<RestaurantRegistrationResult> registerRestaurant({
+    required String nameEn,
+    String? phoneNumber,
+  }) async {
+    final body = <String, dynamic>{
+      'nameEn': nameEn.trim(),
+    };
+    if (phoneNumber != null && phoneNumber.trim().isNotEmpty) {
+      body['phoneNumber'] = phoneNumber.trim();
+    }
+
+    final json = await _apiService.postJson(
+      '/api/admin/register-restaurant',
+      body: body,
+      notifyUnauthorized: false,
+    );
+    final restaurantJson = json['restaurant'] as Map<String, dynamic>? ?? json;
+    final sessionJson = json['session'] as Map<String, dynamic>?;
+    if (sessionJson == null) {
+      throw const FormatException(
+        'Missing session payload in register-restaurant response.',
+      );
+    }
+
+    return RestaurantRegistrationResult(
+      restaurant: RestaurantModel.fromJson(restaurantJson),
+      session: AdminSessionModel.fromJson(sessionJson),
+      alreadyRegistered: json['error'] == 'RESTAURANT_ALREADY_REGISTERED',
+    );
   }
 
   @override

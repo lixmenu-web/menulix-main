@@ -1,7 +1,17 @@
 'use client'
 
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect, useSyncExternalStore } from 'react'
 import { RestaurantData } from '@/lib/get-restaurant-data'
+
+function subscribeReducedMotion(callback: () => void) {
+  const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  mediaQuery.addEventListener('change', callback)
+  return () => mediaQuery.removeEventListener('change', callback)
+}
+
+function getReducedMotionSnapshot() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 
 interface WelcomeBackgroundProps {
   restaurant: RestaurantData
@@ -10,26 +20,11 @@ interface WelcomeBackgroundProps {
 
 export function WelcomeBackground({ restaurant, isLoaded }: WelcomeBackgroundProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
-
-  useEffect(() => {
-    // Check for prefers-reduced-motion
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    setPrefersReducedMotion(mediaQuery.matches)
-    
-    const handleChange = (e: MediaQueryListEvent) => {
-      setPrefersReducedMotion(e.matches)
-      if (e.matches && videoRef.current) {
-        videoRef.current.pause()
-      }
-    }
-    
-    mediaQuery.addEventListener('change', handleChange)
-    
-    return () => {
-      mediaQuery.removeEventListener('change', handleChange)
-    }
-  }, [])
+  const prefersReducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    () => false
+  )
 
   // Handle video playback - iOS requires programmatic play()
   // Note: Event handlers in JSX (onLoadedMetadata, onCanPlay) handle most cases
@@ -55,8 +50,9 @@ export function WelcomeBackground({ restaurant, isLoaded }: WelcomeBackgroundPro
     }
   }, [restaurant.welcomeBgMimeType, restaurant.welcomeBackground?.mimeType, prefersReducedMotion, isLoaded])
 
+  const versionToken = restaurant.updatedAt ? new Date(restaurant.updatedAt).getTime() : 0
   // Use R2 URL if available, otherwise fall back to old media ID
-  const backgroundUrl = restaurant.welcomeBgR2Url || (restaurant.welcomeBackgroundMediaId ? `/assets/${restaurant.welcomeBackgroundMediaId}?v=${restaurant.updatedAt ? new Date(restaurant.updatedAt).getTime() : Date.now()}` : null)
+  const backgroundUrl = restaurant.welcomeBgR2Url || (restaurant.welcomeBackgroundMediaId ? `/assets/${restaurant.welcomeBackgroundMediaId}${versionToken ? `?v=${versionToken}` : ''}` : null)
 
   if (!backgroundUrl) {
     return (
@@ -86,7 +82,7 @@ export function WelcomeBackground({ restaurant, isLoaded }: WelcomeBackgroundPro
         >
           <video
             ref={videoRef}
-            key={`video-${restaurant.welcomeBgR2Key || restaurant.welcomeBackgroundMediaId}-${restaurant.updatedAt ? new Date(restaurant.updatedAt).getTime() : Date.now()}`}
+            key={`video-${restaurant.welcomeBgR2Key || restaurant.welcomeBackgroundMediaId}-${versionToken}`}
             muted
             playsInline
             autoPlay
@@ -139,7 +135,7 @@ export function WelcomeBackground({ restaurant, isLoaded }: WelcomeBackgroundPro
         </div>
       ) : (
         <img
-          key={`image-${restaurant.welcomeBgR2Key || restaurant.welcomeBackgroundMediaId}-${restaurant.updatedAt ? new Date(restaurant.updatedAt).getTime() : Date.now()}`}
+          key={`image-${restaurant.welcomeBgR2Key || restaurant.welcomeBackgroundMediaId}-${versionToken}`}
           src={backgroundUrl}
           alt="Welcome Background"
           className="w-full h-full object-cover absolute inset-0"

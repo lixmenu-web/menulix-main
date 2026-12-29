@@ -269,13 +269,6 @@ class LoginView extends GetView<AuthViewModel> {
           child: StatusBanner(
             message: error,
             isError: true,
-            actionLabel: controller.canResendVerification.value
-                ? AppStrings.resendVerification
-                : null,
-            onAction: controller.canResendVerification.value &&
-                    !controller.isLoading.value
-                ? controller.resendVerificationEmail
-                : null,
           ),
         );
       }
@@ -307,7 +300,7 @@ class LoginView extends GetView<AuthViewModel> {
                   label: 'Open Owner Dashboard',
                   variant: MenulixButtonVariant.soft,
                   icon: Icons.dashboard_outlined,
-                  onPressed: () => Get.offAllNamed<void>('/dashboard'),
+                  onPressed: controller.openDashboard,
                 ),
               ] else if (status == AuthStatus.pendingOnboarding) ...[
                 const SizedBox(height: 10),
@@ -315,8 +308,7 @@ class LoginView extends GetView<AuthViewModel> {
                   label: AppStrings.restaurantRegAppBarTitle,
                   variant: MenulixButtonVariant.soft,
                   icon: Icons.storefront_outlined,
-                  onPressed: () =>
-                      Get.toNamed<void>('/restaurant-registration'),
+                  onPressed: controller.openRestaurantRegistration,
                 ),
               ],
             ],

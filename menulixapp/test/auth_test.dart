@@ -53,7 +53,6 @@ class FakeFirebaseAuthClient implements FirebaseAuthClient {
       emailVerified: false,
       displayName: fullName,
     );
-    verificationEmailsSent++;
     _controller.add(user);
     return user!;
   }
@@ -216,9 +215,19 @@ void main() {
       });
     }
 
-    test('email registration creates account and triggers email verification',
+    test('email registration skips email verification and moves to onboarding',
         () async {
-      final h = buildHarness(authorizedBackend());
+      final h = buildHarness(
+        MockClient((request) async {
+          if (request.url.path == '/api/admin/check-session') {
+            return http.Response(
+              jsonEncode({'error': 'ADMIN_NOT_AUTHORIZED'}),
+              403,
+            );
+          }
+          return http.Response('{}', 404);
+        }),
+      );
       h.authVm.registerNameController.text = 'Ali Karim';
       h.authVm.registerEmailController.text = 'ali@menulix.app';
       h.authVm.registerPasswordController.text = 'StrongPass1';
@@ -226,19 +235,16 @@ void main() {
 
       await h.authVm.registerWithEmail();
 
-      expect(h.fakeAuth.verificationEmailsSent, 1);
-      expect(h.sessionVm.status.value, AuthStatus.emailUnverified);
-      expect(h.authVm.successTitle.value, AppStrings.verifyEmailTitle);
-      expect(h.authVm.canResendVerification.value, isTrue);
-
-      await h.authVm.resendVerificationEmail();
-      expect(h.fakeAuth.verificationEmailsSent, 2);
+      expect(h.fakeAuth.verificationEmailsSent, 0);
+      expect(h.sessionVm.status.value, AuthStatus.pendingOnboarding);
+      expect(h.authVm.canResendVerification.value, isFalse);
 
       h.authVm.onClose();
       h.sessionVm.onClose();
     });
 
-    test('unverified email login is rejected and offers resend', () async {
+    test('unverified email login succeeds and authorizes against backend',
+        () async {
       final h = buildHarness(authorizedBackend());
       h.fakeAuth.user = const AuthUserModel(
         uid: 'uid-unverified',
@@ -250,9 +256,8 @@ void main() {
 
       await h.authVm.signInWithEmail();
 
-      expect(h.sessionVm.status.value, AuthStatus.emailUnverified);
-      expect(h.authVm.errorMessage.value, AppStrings.emailNotVerifiedMessage);
-      expect(h.authVm.canResendVerification.value, isTrue);
+      expect(h.sessionVm.status.value, AuthStatus.authorized);
+      expect(h.sessionVm.session.value?.restaurantSlug, 'sample-bistro');
 
       h.authVm.onClose();
       h.sessionVm.onClose();
@@ -307,7 +312,7 @@ void main() {
       await h.authVm.signInWithGoogle();
 
       expect(h.sessionVm.status.value, AuthStatus.pendingOnboarding);
-      expect(h.authVm.successTitle.value, AppStrings.pendingOnboardingTitle);
+      expect(h.authVm.errorMessage.value, isNull);
 
       h.authVm.onClose();
       h.sessionVm.onClose();
@@ -372,6 +377,60 @@ void main() {
       expect(result, AuthStatus.unauthenticated);
       expect(h.fakeAuth.signOutCount, 1);
       expect(h.sessionVm.sessionNotice.value, AppStrings.sessionExpiredMessage);
+
+      h.authVm.onClose();
+      h.sessionVm.onClose();
+    });
+
+    test('403 ADMIN_NOT_AUTHORIZED keeps Firebase session for onboarding',
+        () async {
+      final client = MockClient((_) async {
+        return http.Response(
+          jsonEncode({'error': 'ADMIN_NOT_AUTHORIZED'}),
+          403,
+        );
+      });
+      final h = buildHarness(client);
+      h.fakeAuth.user = const AuthUserModel(
+        uid: 'uid-1',
+        email: 'owner@menulix.app',
+        emailVerified: true,
+      );
+
+      await h.sessionVm.handleUnauthorized(
+        statusCode: 403,
+        errorCode: 'ADMIN_NOT_AUTHORIZED',
+      );
+
+      expect(h.fakeAuth.signOutCount, 0);
+      expect(h.sessionVm.status.value, AuthStatus.pendingOnboarding);
+      expect(h.sessionVm.session.value, isNull);
+
+      h.authVm.onClose();
+      h.sessionVm.onClose();
+    });
+
+    test('403 SESSION_RESTAURANT_MISMATCH preserves authorized session',
+        () async {
+      final h = buildHarness(authorizedBackend());
+      h.fakeAuth.user = const AuthUserModel(
+        uid: 'uid-1',
+        email: 'admin@menulix.app',
+        emailVerified: true,
+      );
+
+      final result = await h.sessionVm.restoreSession();
+      expect(result, AuthStatus.authorized);
+
+      await h.sessionVm.handleUnauthorized(
+        statusCode: 403,
+        errorCode: 'SESSION_RESTAURANT_MISMATCH',
+      );
+
+      expect(h.fakeAuth.signOutCount, 0);
+      expect(h.sessionVm.status.value, AuthStatus.authorized);
+      expect(h.sessionVm.session.value?.restaurantSlug, 'sample-bistro');
+      expect(h.sessionVm.sessionNotice.value, AppStrings.sessionMismatchError);
 
       h.authVm.onClose();
       h.sessionVm.onClose();

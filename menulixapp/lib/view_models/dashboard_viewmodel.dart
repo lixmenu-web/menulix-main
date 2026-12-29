@@ -93,6 +93,7 @@ class DashboardViewModel extends GetxController {
   }
 
   Future<void> loadDashboardData() async {
+    if (!isAuthorized) return;
     final slug = _sessionViewModel.session.value?.restaurantSlug;
     if (slug == null || slug.isEmpty) return;
 
@@ -147,7 +148,7 @@ class DashboardViewModel extends GetxController {
     if (isSaving.value) return;
 
     final name = restaurantNameController.text.trim();
-    if (name.isEmpty) {
+    if (name.isEmpty || name.length < 2) {
       restaurantNameError.value = AppStrings.restaurantNameRequiredError;
       return;
     }
@@ -155,21 +156,56 @@ class DashboardViewModel extends GetxController {
     errorMessage.value = null;
     successMessage.value = null;
 
-    if (!isAuthorized) {
-      errorMessage.value = AppStrings.restaurantRegPendingNotice;
-      return;
-    }
-
     isSaving.value = true;
     try {
-      final updated = await _adminRepository.updateRestaurantSettings(
+      if (isAuthorized) {
+        final updated = await _adminRepository.updateRestaurantSettings(
+          nameEn: name,
+          phoneNumber: contactPhoneController.text,
+        );
+        restaurant.value = updated;
+        successMessage.value = AppStrings.restaurantSavedMessage;
+        if (Get.key.currentState != null) {
+          Get.offAllNamed<void>(AppRoutes.dashboard);
+        }
+        return;
+      }
+
+      // First-time restaurant registration for newly signed-up Firebase users
+      final user = _sessionViewModel.firebaseUser.value;
+      final result = await _adminRepository.registerRestaurant(
         nameEn: name,
         phoneNumber: contactPhoneController.text,
       );
-      restaurant.value = updated;
+
+      restaurant.value = result.restaurant;
+      if (user != null) {
+        _sessionViewModel.setAuthorizedSession(
+          user: user,
+          verifiedSession: result.session,
+          restaurantInfo: result.restaurant,
+        );
+      }
       successMessage.value = AppStrings.restaurantSavedMessage;
-      Get.offNamed<void>(AppRoutes.dashboard);
+      await loadDashboardData();
+      if (Get.key.currentState != null) {
+        Get.offAllNamed<void>(AppRoutes.dashboard);
+      }
     } on ApiException catch (e) {
+      // Handle 409 duplicate registration by restoring existing restaurant
+      if (e.errorCode == 'RESTAURANT_ALREADY_REGISTERED' ||
+          e.statusCode == 409) {
+        final restored = await _sessionViewModel.revalidateCurrentUser(
+          forceRefreshToken: true,
+        );
+        if (restored == AuthStatus.authorized) {
+          await loadDashboardData();
+          if (Get.key.currentState != null) {
+            Get.offAllNamed<void>(AppRoutes.dashboard);
+          }
+          return;
+        }
+      }
       errorMessage.value = e.message;
     } catch (_) {
       errorMessage.value = AppStrings.serverError;

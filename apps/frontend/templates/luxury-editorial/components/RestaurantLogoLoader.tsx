@@ -21,13 +21,13 @@ export function RestaurantLogoLoader({
   onComplete,
 }: RestaurantLogoLoaderProps) {
   const layerRef = useRef<HTMLDivElement>(null)
-  const [logoFailed, setLogoFailed] = useState(false)
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null)
+  const logoFailed = Boolean(logoUrl) && failedLogoUrl === logoUrl
   const completedRef = useRef(false)
 
   useEffect(() => {
     if (!active) {
       completedRef.current = false
-      setLogoFailed(false)
       return
     }
 
@@ -98,7 +98,7 @@ export function RestaurantLogoLoader({
             src={logoUrl ?? ''}
             alt=""
             draggable={false}
-            onError={() => setLogoFailed(true)}
+            onError={() => setFailedLogoUrl(logoUrl ?? null)}
           />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -106,7 +106,7 @@ export function RestaurantLogoLoader({
             src={logoUrl ?? ''}
             alt=""
             draggable={false}
-            onError={() => setLogoFailed(true)}
+            onError={() => setFailedLogoUrl(logoUrl ?? null)}
           />
         </div>
       ) : null}

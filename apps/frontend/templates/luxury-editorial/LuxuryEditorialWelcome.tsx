@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { appearanceToCssVars, mapAppearance } from './adapters/appearance'
 import { mapWelcomeAppearance } from './adapters/welcome-appearance'
 import { WelcomeContactLinks } from './components/WelcomeContactLinks'
@@ -25,6 +25,16 @@ const DEFAULT_UI_SETTINGS: MenuUiSettings = {
   currency: 'IQD',
 }
 
+function subscribeReducedMotion(callback: () => void) {
+  const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+  media.addEventListener('change', callback)
+  return () => media.removeEventListener('change', callback)
+}
+
+function getReducedMotionSnapshot() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 export function LuxuryEditorialWelcome({
   restaurant,
   theme = null,
@@ -35,7 +45,11 @@ export function LuxuryEditorialWelcome({
   onPrefetchLanguage,
 }: LuxuryEditorialWelcomeProps) {
   const [selecting, setSelecting] = useState(false)
-  const [reducedMotion, setReducedMotion] = useState(false)
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    () => false
+  )
 
   const appearance = useMemo(() => {
     const menuAppearance = mapAppearance(
@@ -60,14 +74,6 @@ export function LuxuryEditorialWelcome({
     }),
     [appearance]
   )
-
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
-    setReducedMotion(media.matches)
-    const onChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches)
-    media.addEventListener('change', onChange)
-    return () => media.removeEventListener('change', onChange)
-  }, [])
 
   const { welcomeAppearance } = appearance
   const showVideo =

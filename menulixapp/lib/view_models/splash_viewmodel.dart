@@ -11,10 +11,15 @@ import 'session_viewmodel.dart';
 /// Owns the 5-second navigation timer and smooth progress state while
 /// restoring Firebase auth state and checking backend authorization.
 class SplashViewModel extends GetxController {
+  SplashViewModel({SessionViewModel? sessionViewModel})
+      : _sessionViewModel = sessionViewModel;
+
+  final SessionViewModel? _sessionViewModel;
   final RxDouble progress = 0.0.obs;
 
   Timer? _navigationTimer;
   Timer? _progressTimer;
+  Future<AuthStatus>? _sessionRestoreFuture;
   int _elapsedMs = 0;
 
   @override
@@ -25,8 +30,11 @@ class SplashViewModel extends GetxController {
   }
 
   void _restoreSessionInBackground() {
-    if (Get.isRegistered<SessionViewModel>()) {
-      unawaited(Get.find<SessionViewModel>().restoreSession());
+    final sessionVm = _sessionViewModel;
+    if (sessionVm != null) {
+      _sessionRestoreFuture = sessionVm
+          .restoreSession()
+          .catchError((_) => AuthStatus.unauthenticated);
     }
   }
 
@@ -44,13 +52,26 @@ class SplashViewModel extends GetxController {
       }
     });
 
-    _navigationTimer = Timer(AppConstants.splashDuration, _navigateToLogin);
+    _navigationTimer = Timer(AppConstants.splashDuration, _navigateAfterSplash);
   }
 
-  void _navigateToLogin() {
+  Future<void> _navigateAfterSplash() async {
     _cancelTimers();
     progress.value = 1.0;
-    Get.offNamed<void>(AppRoutes.login);
+
+    final status = _sessionRestoreFuture != null
+        ? await _sessionRestoreFuture!
+        : AuthStatus.unauthenticated;
+
+    switch (status) {
+      case AuthStatus.authorized:
+        Get.offAllNamed<void>(AppRoutes.dashboard);
+      case AuthStatus.pendingOnboarding:
+        Get.offAllNamed<void>(AppRoutes.restaurantRegistration);
+      case AuthStatus.emailUnverified:
+      case AuthStatus.unauthenticated:
+        Get.offNamed<void>(AppRoutes.login);
+    }
   }
 
   void _cancelTimers() {

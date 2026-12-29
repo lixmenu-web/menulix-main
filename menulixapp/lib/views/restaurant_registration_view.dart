@@ -22,6 +22,7 @@ class RestaurantRegistrationView extends GetView<DashboardViewModel> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textTheme = Theme.of(context).textTheme;
+    final canPop = Navigator.of(context).canPop();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
@@ -34,11 +35,17 @@ class RestaurantRegistrationView extends GetView<DashboardViewModel> {
           centerTitle: true,
           leading: IconButton(
             icon: Icon(
-              Icons.chevron_left_rounded,
-              size: 30,
+              canPop ? Icons.chevron_left_rounded : Icons.logout_rounded,
+              size: canPop ? 30 : 22,
               color: isDark ? AppColors.creamGold : AppColors.primary,
             ),
-            onPressed: () => Get.back<void>(),
+            onPressed: () {
+              if (canPop) {
+                Get.back<void>();
+              } else {
+                controller.logout();
+              }
+            },
           ),
           title: Text(
             AppStrings.restaurantRegAppBarTitle,
@@ -103,23 +110,6 @@ class RestaurantRegistrationView extends GetView<DashboardViewModel> {
                                   ),
                                 ),
                                 const SizedBox(height: 22),
-
-                                // Pending onboarding notice if not yet linked to a restaurant
-                                Obx(() {
-                                  if (controller.isPendingOnboarding) {
-                                    return const Padding(
-                                      padding: EdgeInsets.only(bottom: 18),
-                                      child: StatusBanner(
-                                        title:
-                                            AppStrings.pendingOnboardingTitle,
-                                        message: AppStrings
-                                            .restaurantRegPendingNotice,
-                                        type: StatusBannerType.info,
-                                      ),
-                                    );
-                                  }
-                                  return const SizedBox.shrink();
-                                }),
 
                                 // Upload restaurant logo banner
                                 Material(

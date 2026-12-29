@@ -24,6 +24,8 @@ class ApiException implements Exception {
   final bool isTimeout;
   final bool isNetworkError;
 
+  bool get isUnauthenticated => statusCode == 401;
+  bool get isForbidden => statusCode == 403;
   bool get isUnauthorized => statusCode == 401 || statusCode == 403;
 
   @override
@@ -222,6 +224,8 @@ class ApiService {
         return AppStrings.adminNotAuthorizedError;
       case 'SESSION_RESTAURANT_MISMATCH':
         return AppStrings.sessionMismatchError;
+      case 'RESTAURANT_ALREADY_REGISTERED':
+        return AppStrings.restaurantSavedMessage;
       case 'SESSION_EXPIRED':
       case 'INVALID_TOKEN':
       case 'UNAUTHORIZED':

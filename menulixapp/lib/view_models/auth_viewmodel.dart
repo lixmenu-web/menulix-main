@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../localizations/app_strings.dart';
+import '../models/auth_user_model.dart';
 import '../services/api_service.dart';
 import '../services/auth_repository.dart';
 import '../services/firebase_auth_client.dart';
@@ -80,13 +81,10 @@ class AuthViewModel extends GetxController {
       errorMessage.value = null;
       canResendVerification.value = false;
     } else if (currentStatus == AuthStatus.pendingOnboarding) {
-      successTitle.value = AppStrings.pendingOnboardingTitle;
-      successMessage.value = AppStrings.pendingOnboardingMessage;
+      successTitle.value = null;
+      successMessage.value = null;
       errorMessage.value = null;
       canResendVerification.value = false;
-    } else if (currentStatus == AuthStatus.emailUnverified) {
-      errorMessage.value = AppStrings.emailNotVerifiedMessage;
-      canResendVerification.value = true;
     } else if (_sessionViewModel.sessionNotice.value != null) {
       errorMessage.value = _sessionViewModel.sessionNotice.value;
     }
@@ -135,6 +133,14 @@ class AuthViewModel extends GetxController {
     Get.toNamed<void>(AppRoutes.checkYourEmail);
   }
 
+  void openDashboard() {
+    Get.offAllNamed<void>(AppRoutes.dashboard);
+  }
+
+  void openRestaurantRegistration() {
+    Get.toNamed<void>(AppRoutes.restaurantRegistration);
+  }
+
   Future<void> signInWithEmail() async {
     if (isLoading.value) return;
 
@@ -158,13 +164,6 @@ class AuthViewModel extends GetxController {
         email: email,
         password: password,
       );
-
-      if (!user.emailVerified) {
-        _sessionViewModel.setEmailUnverified(user);
-        canResendVerification.value = true;
-        errorMessage.value = AppStrings.emailNotVerifiedMessage;
-        return;
-      }
 
       await _authorizeWithBackend(user);
       loginPasswordController.clear();
@@ -210,13 +209,12 @@ class AuthViewModel extends GetxController {
         password: password,
       );
 
-      _sessionViewModel.setEmailUnverified(user);
-      canResendVerification.value = true;
-      successTitle.value = AppStrings.verifyEmailTitle;
-      successMessage.value = AppStrings.verifyEmailSentMessage;
       registerPasswordController.clear();
       registerConfirmPasswordController.clear();
+      await _authorizeWithBackend(user);
     } on AuthFailure catch (e) {
+      errorMessage.value = e.message;
+    } on ApiException catch (e) {
       errorMessage.value = e.message;
     } catch (_) {
       errorMessage.value = AppStrings.serverError;
@@ -233,13 +231,6 @@ class AuthViewModel extends GetxController {
 
     try {
       final user = await _authRepository.signInWithGoogle();
-      if (!user.emailVerified) {
-        _sessionViewModel.setEmailUnverified(user);
-        canResendVerification.value = true;
-        errorMessage.value = AppStrings.emailNotVerifiedMessage;
-        return;
-      }
-
       await _authorizeWithBackend(user);
     } on AuthFailure catch (e) {
       errorMessage.value = e.message;
@@ -321,7 +312,7 @@ class AuthViewModel extends GetxController {
     }
   }
 
-  Future<void> _authorizeWithBackend(dynamic user) async {
+  Future<void> _authorizeWithBackend(AuthUserModel user) async {
     try {
       final verified = await _authRepository.verifyBackendAuthorization(
         forceRefreshToken: true,
@@ -332,18 +323,18 @@ class AuthViewModel extends GetxController {
       );
       successTitle.value = AppStrings.authenticatedTitle;
       successMessage.value = AppStrings.sessionActiveMessage;
-    } on ApiException catch (e) {
-      if (e.errorCode == 'EMAIL_NOT_VERIFIED') {
-        _sessionViewModel.setEmailUnverified(user);
-        canResendVerification.value = true;
-        errorMessage.value = AppStrings.emailNotVerifiedMessage;
-        return;
+      if (Get.key.currentState != null) {
+        Get.offAllNamed<void>(AppRoutes.dashboard);
       }
+    } on ApiException catch (e) {
       if (e.errorCode == 'ADMIN_NOT_AUTHORIZED' ||
           e.errorCode == 'SESSION_RESTAURANT_MISMATCH') {
         _sessionViewModel.setPendingOnboarding(user);
-        successTitle.value = AppStrings.pendingOnboardingTitle;
-        successMessage.value = AppStrings.pendingOnboardingMessage;
+        successTitle.value = null;
+        successMessage.value = null;
+        if (Get.key.currentState != null) {
+          Get.offAllNamed<void>(AppRoutes.restaurantRegistration);
+        }
         return;
       }
       rethrow;

@@ -97,7 +97,6 @@ class DefaultFirebaseAuthClient implements FirebaseAuthClient {
       }
 
       await user.updateDisplayName(fullName.trim());
-      await user.sendEmailVerification();
       await user.reload();
 
       return _mapUser(_firebaseAuth.currentUser ?? user)!;

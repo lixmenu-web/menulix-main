@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { appearanceToCssVars, mapAppearance } from './adapters/appearance'
 import { BottomNav } from './components/BottomNav'
 import { CategorySection } from './components/CategorySection'
@@ -73,9 +73,10 @@ export function LuxuryEditorialTemplate({
 
   const activeSection =
     sections.find((section) => section.id === activeSectionId) ?? defaultSection
-  const categories = activeSection
-    ? getActiveCategories(activeSection.categories)
-    : []
+  const categories = useMemo(
+    () => (activeSection ? getActiveCategories(activeSection.categories) : []),
+    [activeSection]
+  )
 
   const appearance = useMemo(() => {
     const backgroundUrl = data.theme?.menuBackgroundR2Url
@@ -168,15 +169,7 @@ export function LuxuryEditorialTemplate({
     setSelectedItem(null)
     setSelectedImageUrl(null)
     onCloseItem?.()
-  }, [onCloseItem])
-
-  useEffect(() => {
-    if (!sections.some((section) => section.id === activeSectionId)) {
-      const next = pickDefaultSection(sections)
-      setActiveSectionId(next?.id ?? null)
-      setActiveCategoryId(pickDefaultCategory(next)?.id ?? null)
-    }
-  }, [activeSectionId, sections])
+  }, [onCloseItem, setSelectedItem, setSelectedImageUrl])
 
   const searching = Boolean(searchQuery.trim())
   const hasVisibleItems = visibleCategories.some(({ items }) => items.length > 0)

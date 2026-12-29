@@ -37,7 +37,7 @@ class OwnerDashboardView extends GetView<DashboardViewModel> {
           ),
           actions: [
             IconButton(
-              tooltip: 'Sign out',
+              tooltip: 'Settings',
               icon: Icon(
                 Icons.settings_outlined,
                 color: isDark ? AppColors.creamGold : AppColors.primary,

@@ -6,7 +6,7 @@ interface WelcomeContactProps {
   isLoaded: boolean
 }
 
-export function WelcomeContact({ restaurant, isLoaded }: WelcomeContactProps) {
+export function WelcomeContact({ restaurant }: WelcomeContactProps) {
   if (!restaurant.googleMapsUrl && !restaurant.phoneNumber) {
     return null
   }

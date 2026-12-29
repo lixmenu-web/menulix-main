@@ -120,10 +120,17 @@ export function safeEqual(left: string, right: string) {
 // Restaurant Admin Authentication (Firebase ID Token + DB authorization)
 // ---------------------------------------------------------------------------
 
-export async function requireAdminSession(
-  urlSlug?: string,
-  deps?: AdminAuthDependencies,
-): Promise<AdminAuthResult> {
+export type FirebaseAuthResult =
+  | { error: NextResponse }
+  | { user: VerifiedFirebaseUser };
+
+/**
+ * Verifies the Firebase ID Token from the Authorization Bearer header.
+ * Does NOT require email verification and does NOT require an existing AdminUser.
+ */
+export async function requireFirebaseUser(
+  deps?: Pick<AdminAuthDependencies, "getAuthorizationHeader" | "verifyToken">,
+): Promise<FirebaseAuthResult> {
   const readAuthHeader =
     deps?.getAuthorizationHeader ??
     (async () => {
@@ -137,10 +144,10 @@ export async function requireAdminSession(
     return { error: jsonError("UNAUTHORIZED", 401) };
   }
 
-  let verified: VerifiedFirebaseUser;
   try {
     const verify = deps?.verifyToken ?? verifyFirebaseIdToken;
-    verified = await verify(idToken);
+    const verified = await verify(idToken);
+    return { user: verified };
   } catch (error) {
     const code =
       typeof error === "object" && error !== null && "code" in error
@@ -151,10 +158,15 @@ export async function requireAdminSession(
     }
     return { error: jsonError("INVALID_TOKEN", 401) };
   }
+}
 
-  if (!verified.emailVerified) {
-    return { error: jsonError("EMAIL_NOT_VERIFIED", 403) };
-  }
+export async function requireAdminSession(
+  urlSlug?: string,
+  deps?: AdminAuthDependencies,
+): Promise<AdminAuthResult> {
+  const auth = await requireFirebaseUser(deps);
+  if ("error" in auth) return auth;
+  const verified = auth.user;
 
   const lookupAdmin =
     deps?.findAdminByFirebaseUid ??

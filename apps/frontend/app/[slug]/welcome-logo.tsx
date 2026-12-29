@@ -5,7 +5,7 @@ interface WelcomeLogoProps {
   isLoaded: boolean
 }
 
-export function WelcomeLogo({ restaurant, isLoaded }: WelcomeLogoProps) {
+export function WelcomeLogo({ restaurant }: WelcomeLogoProps) {
   // Use R2 URL if available, otherwise fall back to old media ID
   const logoUrl = restaurant.logoR2Url || (restaurant.logoMediaId ? `/assets/${restaurant.logoMediaId}` : null)
   

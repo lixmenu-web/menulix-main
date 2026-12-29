@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { requireAdminSession } from "../lib/auth";
+import { requireAdminSession, requireFirebaseUser } from "../lib/auth";
 import { extractBearerToken } from "../lib/firebase-admin";
 
 describe("extractBearerToken", () => {
@@ -62,16 +62,18 @@ describe("requireAdminSession (Firebase ID token + DB authorization)", () => {
     assert.equal(body.error, "SESSION_EXPIRED");
   });
 
-  it("rejects unverified email with 403 EMAIL_NOT_VERIFIED", async () => {
-    const result = await requireAdminSession(undefined, {
+  it("grants access to unverified email with valid Firebase token and active AdminUser", async () => {
+    const result = await requireAdminSession("sample-bistro", {
       getAuthorizationHeader: async () => "Bearer valid-token",
       verifyToken: async () => ({ ...validUser, emailVerified: false }),
       findAdminByFirebaseUid: async () => validAdmin,
     });
-    assert.ok("error" in result);
-    assert.equal(result.error.status, 403);
-    const body = (await result.error.json()) as { error: string };
-    assert.equal(body.error, "EMAIL_NOT_VERIFIED");
+    assert.ok(!("error" in result));
+    assert.equal(result.restaurantId, "rest-1");
+    assert.equal(result.restaurantSlug, "sample-bistro");
+    assert.equal(result.adminUserId, "admin-1");
+    assert.equal(result.firebaseUid, "fb-uid-1");
+    assert.equal(result.emailVerified, false);
   });
 
   it("rejects Firebase user with no authorized AdminUser record (403)", async () => {
@@ -120,5 +122,41 @@ describe("requireAdminSession (Firebase ID token + DB authorization)", () => {
     assert.equal(result.adminUserId, "admin-1");
     assert.equal(result.firebaseUid, "fb-uid-1");
     assert.equal(result.emailVerified, true);
+  });
+});
+
+describe("requireFirebaseUser (onboarding auth without email verification)", () => {
+  it("rejects missing Authorization header with 401", async () => {
+    const result = await requireFirebaseUser({
+      getAuthorizationHeader: async () => null,
+    });
+    assert.ok("error" in result);
+    assert.equal(result.error.status, 401);
+  });
+
+  it("rejects invalid Firebase ID token with 401", async () => {
+    const result = await requireFirebaseUser({
+      getAuthorizationHeader: async () => "Bearer bad",
+      verifyToken: async () => {
+        throw Object.assign(new Error("invalid"), { code: "auth/argument-error" });
+      },
+    });
+    assert.ok("error" in result);
+    assert.equal(result.error.status, 401);
+  });
+
+  it("accepts unverified Firebase user with valid ID token", async () => {
+    const result = await requireFirebaseUser({
+      getAuthorizationHeader: async () => "Bearer valid",
+      verifyToken: async () => ({
+        uid: "new-uid",
+        email: "newowner@menulix.app",
+        emailVerified: false,
+        name: "New Owner",
+      }),
+    });
+    assert.ok(!("error" in result));
+    assert.equal(result.user.uid, "new-uid");
+    assert.equal(result.user.emailVerified, false);
   });
 });

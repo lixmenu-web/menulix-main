@@ -5,7 +5,7 @@ interface WelcomeTextProps {
   isLoaded: boolean
 }
 
-export function WelcomeText({ restaurant, isLoaded }: WelcomeTextProps) {
+export function WelcomeText({ restaurant }: WelcomeTextProps) {
   if (!restaurant.welcomeTextEn) {
     return null
   }

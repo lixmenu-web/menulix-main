@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { chromeText } from '../lib/i18n'
 import type { Language } from '../lib/language'
@@ -14,6 +14,8 @@ interface ImageModalProps {
   onClose: () => void
 }
 
+const subscribeNoop = () => () => {}
+
 export function ImageModal({
   open,
   imageUrl,
@@ -22,31 +24,27 @@ export function ImageModal({
   direction,
   onClose,
 }: ImageModalProps) {
-  const [mounted, setMounted] = useState(false)
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false)
   const [visible, setVisible] = useState(false)
   const [state, setState] = useState<'open' | 'closing'>('open')
-  const [failed, setFailed] = useState(false)
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const failed = Boolean(imageUrl) && failedUrl === imageUrl
   const closeRef = useRef<HTMLButtonElement>(null)
   const previouslyFocused = useRef<HTMLElement | null>(null)
   const scrollYRef = useRef(0)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
 
   useEffect(() => {
     if (!open || !imageUrl) return
 
     previouslyFocused.current = document.activeElement as HTMLElement | null
     scrollYRef.current = window.scrollY
-    setFailed(false)
-    setVisible(true)
-    setState('open')
 
     const originalOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
     const frame = window.requestAnimationFrame(() => {
+      setVisible(true)
+      setState('open')
       closeRef.current?.focus()
     })
 
@@ -76,11 +74,16 @@ export function ImageModal({
 
   useEffect(() => {
     if (open || !visible) return
-    setState('closing')
+    const frame = window.requestAnimationFrame(() => {
+      setState('closing')
+    })
     const timeout = window.setTimeout(() => {
       setVisible(false)
     }, 220)
-    return () => window.clearTimeout(timeout)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.clearTimeout(timeout)
+    }
   }, [open, visible])
 
   if (!mounted || !visible || !imageUrl || failed) {
@@ -117,7 +120,7 @@ export function ImageModal({
           alt={chromeText('itemImage', language)}
           onClick={(event) => event.stopPropagation()}
           onError={() => {
-            setFailed(true)
+            setFailedUrl(imageUrl)
             onClose()
           }}
         />

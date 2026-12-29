@@ -276,7 +276,7 @@ void main() {
   });
 
   testWidgets(
-      'RestaurantRegistrationView shows pending notice for unlinked admin',
+      'RestaurantRegistrationView renders onboarding form for unlinked admin',
       (tester) async {
     createDashboardVm(authorized: false);
 
@@ -289,7 +289,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(AppStrings.restaurantRegTitle), findsOneWidget);
-    expect(find.text(AppStrings.restaurantRegPendingNotice), findsOneWidget);
+    expect(find.text(AppStrings.restaurantNameLabel), findsOneWidget);
     expect(find.text(AppStrings.saveAndContinueButton), findsOneWidget);
+    expect(find.text(AppStrings.restaurantRegPendingNotice), findsNothing);
   });
 }

@@ -23,12 +23,12 @@ export function OptimizedImage({
 }: OptimizedImageProps) {
   const [isLoaded, setIsLoaded] = useState(false)
   const [hasError, setHasError] = useState(false)
-  const [shouldLoad, setShouldLoad] = useState(priority)
+  const [lazyLoadTriggered, setLazyLoadTriggered] = useState(false)
+  const shouldLoad = priority || lazyLoadTriggered
   const imgRef = useRef<HTMLImageElement>(null)
 
   useEffect(() => {
-    if (priority) {
-      setShouldLoad(true)
+    if (priority || lazyLoadTriggered) {
       return
     }
 
@@ -37,7 +37,7 @@ export function OptimizedImage({
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            setShouldLoad(true)
+            setLazyLoadTriggered(true)
             observer.disconnect()
           }
         })
@@ -54,10 +54,9 @@ export function OptimizedImage({
     return () => {
       observer.disconnect()
     }
-  }, [priority])
+  }, [priority, lazyLoadTriggered])
 
   const containerClass = aspectRatio === 'square' ? 'aspect-square' : ''
-  const skeletonClass = `${containerClass} animate-pulse`
   
   // For auto aspect ratio, don't constrain container
   const imageContainerClass = aspectRatio === 'auto' ? '' : containerClass

@@ -213,17 +213,6 @@ class RegisterView extends GetView<AuthViewModel> {
                                       child: StatusBanner(
                                         title: controller.successTitle.value,
                                         message: success,
-                                        actionLabel: controller
-                                                .canResendVerification.value
-                                            ? AppStrings.resendVerification
-                                            : null,
-                                        onAction: controller
-                                                    .canResendVerification
-                                                    .value &&
-                                                !controller.isLoading.value
-                                            ? controller
-                                                .resendVerificationEmail
-                                            : null,
                                       ),
                                     );
                                   }
