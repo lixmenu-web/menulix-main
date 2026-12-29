@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 /// Color tokens derived strictly from the approved Menulix UI Kit.
 abstract final class AppColors {
   // Brand Palette (Menulix)
-  static const Color deepPurple = Color(0xFF3A0353);
+  static const Color deepPurple = Color.fromARGB(255, 159, 30, 219);
   static const Color mediumPurple = Color(0xFF804A8A);
   static const Color accentOrange = Color(0xFFF59E51);
   static const Color creamGold = Color(0xFFF8D299);
